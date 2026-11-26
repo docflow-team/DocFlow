@@ -7,6 +7,9 @@ Guidelines for implementing the DocFlow Java backend. The authoritative design i
 - This is a student coursework project, not a production-ready product. Prioritize learning, the course objectives and code the whole team can understand and explain.
 - Keep implementations and repository setup as simple as possible while meeting the agreed requirements. Prefer straightforward flows, small classes and existing framework features; add abstractions, configuration switches or infrastructure only for a concrete course objective or demonstrated need.
 - Do not add production hardening, operational automation, exhaustive failure matrices or speculative extensibility merely because they would be useful in a commercial system. Preserve basic safety, ownership rules, meaningful validation and the required architecture/tests; document accepted limitations instead of engineering around every edge case.
+- Reuse existing services, mappers, request examples and test fixtures before adding alternatives. Avoid duplicate validation and error handling within a layer; retain checks needed at separate trust boundaries.
+- Reduce file count where responsibilities belong together. Keep single-use DTO records, exceptions and helpers with their consumer when clearer; preserve required layers, interfaces and mapping, and keep unrelated responsibilities separate.
+- Before handoff, review changes for unnecessary code, repeated documentation and redundant tests. Remove duplication while retaining meaningful coverage of distinct behavior.
 
 ## Project Goals
 
@@ -63,9 +66,9 @@ Guidelines for implementing the DocFlow Java backend. The authoritative design i
 
 ## Persistence and Schema Lifecycle
 
-- Use JPA entities and Spring Data repositories with `spring.jpa.hibernate.ddl-auto=create` in the API and batch applications. Hibernate recreates mapped tables at startup, intentionally losing previous rows. Do not add Flyway or competing table-creation scripts.
+- Use JPA entities and Spring Data repositories with `spring.jpa.hibernate.ddl-auto=update` in the API and batch applications. Hibernate applies supported schema changes at startup while retaining existing rows. Renames, changed constraints and new required fields may require explicit SQL changes or a deliberate development database reset; automatic update is not a versioned migration system. Keep disposable tests on `create-drop` and the first-admin bootstrap on `validate`. Do not add Flyway or competing table-creation scripts.
 - Provision the database and API/audit namespaces first. Restrict entity scanning/mappings to owned tables. Workers without owned JPA tables must not initialize API/audit tables. Keep one schema-owning instance per set of tables.
-- Use repeatable fixtures and explicit admin bootstrap after initialization. Volumes do not prevent Hibernate resets. Pause workers and reset/reconcile stale demo messages, indexes and objects before processing resumes; retain reusable inputs separately.
+- Use repeatable fixtures and explicit admin bootstrap after initialization. Normal restarts retain rows in the database volume. For a deliberate database reset, pause workers and reset/reconcile stale demo messages, indexes and objects before processing resumes; retain reusable inputs separately.
 - Entities: Document, Tag/DocumentTag, Category, ClassificationSuggestion, DocumentCategory, User, AccessLogEntry and BatchImport. Retain many-to-many category assignments for the additional use case.
 - Store current stage statuses, request IDs and last errors on Document, together with summary/text references. Keep only current suggestions. Historical runs, feedback, processing-job, outbox and consumed-event tables are deferred.
 - Every document has an owner; user-data queries are owner-scoped. Admin status does not grant access to other users' documents.
@@ -104,7 +107,7 @@ Guidelines for implementing the DocFlow Java backend. The authoritative design i
 ## Batch Application
 
 - Separate long-lived application using Spring `@Scheduled`; default daily schedule 01:00 Europe/Vienna. Configure schedule, timezone, input path, filename pattern and archive/error paths.
-- Scheduled invocations call the import service without restarting Spring or its persistence context. Each application restart with `ddl-auto=create` resets audit/import tables; do not start a new process for each daily run.
+- Scheduled invocations call the import service without restarting Spring or its persistence context. `ddl-auto=update` retains audit/import records across application restarts; do not start a new process for each daily run.
 - Provide XSD and sample XML; disable XXE. Deduplicate by source/event ID and checksum. Commit entries/import status before archiving; preserve failed files/reasons. Deduplication lasts within the current database lifecycle.
 - Own audit-schema JPA mappings, not API tables. In cloud sessions, API upload stages XML through a MinIO inbox into the worker folder; retain folder scanning/pattern/archive behavior.
 - Demonstrating a configurable daily scheduler is confirmed sufficient. Exercise a near-future scheduled trigger, verify imported rows/archive outcome and restore the daily configuration. Continuous execution between sessions is not required; a manual trigger only supplements the scheduler check.
@@ -114,13 +117,13 @@ Guidelines for implementing the DocFlow Java backend. The authoritative design i
 - Spring Security bearer JWT; username-or-email/password login, no public registration/social login. Use Spring JWT support, no custom cryptography; validate signature, issuer, audience and expiry. Keep the accepted 15-minute token lifetime.
 - Check enabled, must-change-password and token-version state; increment token version on password change/reset/disable/logout. Logout revokes outstanding tokens globally in this simple design.
 - Use DelegatingPasswordEncoder with bcrypt; reject passwords exceeding its 72-byte input limit. Temporary-password accounts may only change password or log out. Bootstrap the first admin through an explicit command/environment secrets; never commit default passwords or reset them routinely. Prevent disabling/demoting the last active admin.
-- Enforce ownership server-side; use 404 for other users' resources. Rate-limit login and use identical unknown-user/wrong-password messages. Disable form/basic-auth defaults; revisit CSRF if cookies are introduced. Use HTTPS for hosted access and exact allowed origins; local Compose retains its documented HTTP endpoint.
+- Enforce ownership server-side; use 404 for other users' resources. Use identical unknown-user/wrong-password messages. Add login throttling before hosted access. Disable form/basic-auth defaults; revisit CSRF if cookies are introduced. Use HTTPS for hosted access and exact allowed origins; local Compose retains its documented HTTP endpoint.
 - Use SLF4J/Logback, not System.out. Log IDs, stages, durations and failure categories, never secrets, file contents or personal data. Propagate correlation IDs through HTTP/queues.
 - Provide Actuator health/info and visible failures with authenticated retry/reindex operations.
 
 ## Testing
 
-- From `backend/`, run `./mvnw -B -ntp test` for database-free isolated tests and `./mvnw -B -ntp clean verify` for the complete suite, including disposable PostgreSQL Testcontainers integration tests (Docker required) and the enforced 80% application line-coverage gate. Reports are in `apps/api/target/surefire-reports`, `apps/api/target/failsafe-reports` and `apps/api/target/site/jacoco`. On Windows PowerShell use `./mvnw.cmd`.
+- From `backend/`, run `./mvnw -B -ntp test` or `./mvnw -B -ntp clean verify` for the current suite, including H2 round-trip tests. PostgreSQL/MinIO integration automation and JaCoCo are planned with their features; integration checks will require Docker. Enforce coverage above 70%, with 80% as a target. Current reports are in `apps/api/target/surefire-reports`. On Windows PowerShell use `./mvnw.cmd`.
 
 - Require >70% coverage and target 80% meaningful application line coverage with JaCoCo; keep generated-code exclusions narrow.
 - Test valid/invalid controller and business-component cases, authorization, validation, classification confirmation, custom mappings and XML parsing. Mock I/O, not the business behavior under test.
@@ -142,7 +145,7 @@ Guidelines for implementing the DocFlow Java backend. The authoritative design i
 
 1. Validated DTOs and documented endpoints matching the current OpenAPI contract.
 2. Application use case with authorization/transactions and useful domain behavior.
-3. Owner-scoped queries, correct JPA relationships and schema generation with `ddl-auto=create`.
+3. Owner-scoped queries, correct JPA relationships and schema initialization/update with `ddl-auto=update`.
 4. Constructor-injected ports/adapters for external I/O; MapStruct boundaries with protected fields.
 5. Current request/status handling, bounded retries and visible/manual recovery for asynchronous work.
 6. Correlation-aware logging and relevant success/validation/missing/wrong-owner tests; focused integration checks for the feature.

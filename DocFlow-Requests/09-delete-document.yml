@@ -1,0 +1,11 @@
+info:
+  name: Delete document
+  type: http
+  seq: 9
+http:
+  method: DELETE
+  url: '{{baseUrl}}/api/v1/documents/{{documentId}}'
+  headers:
+  - name: Authorization
+    value: Bearer {{accessToken}}
+docs: Deletes the document identified by documentId and its category assignments. Shared categories remain.

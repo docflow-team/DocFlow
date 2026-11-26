@@ -1,353 +1,74 @@
-# DocFlow — Sprint 1 Summary
+# DocFlow sprint summary
 
 **Course:** SWEN3 / BIF5
 
-**Updated:** 16 October 2026
+**Repository:** [docflow-team/DocFlow](https://github.com/docflow-team/DocFlow)
 
-**Status:** The backend foundation and the required document metadata API are implemented. Document types and their many-to-many assignment to documents are available as an additional first domain feature.
+**Current sprint:** Sprint 2
 
-## Sprint goal
-
-Sprint 1 established DocFlow as a Spring Boot REST application. The current application manages document metadata in PostgreSQL and exposes the required health and document CRUD endpoints.
+**Updated:** 13 November 2026
 
-The implementation is a backend foundation, not yet a complete document management system. It stores metadata only; no PDF bytes are uploaded or stored.
+## Delivered functionality
 
-## Implemented functionality
+The API stores PDFs in MinIO and owner-scoped metadata in PostgreSQL. A responsive React app served through non-root Nginx in Docker Compose supports login, password change, protected navigation and owner-only PDF, category and tag workflows on `http://localhost`.
 
-### Required document API
-
-- Create a document metadata record
-- List all document metadata records
-- Retrieve one document by ID
-- Replace the editable metadata of an existing document
-- Delete an existing document
-- Return **404 Not Found** when a requested document does not exist
-- Generate the database ID and creation timestamp automatically
-- Validate the document request before it reaches the service
+- Validated PDF upload/download, paginated listing, details, title/description editing and deletion. Upload returns `202` with inactive `NOT_STARTED` processing stages.
+- Owner-only document access, including updates, deletion and category assignment. Other owners' documents return `404`, including to administrators; metadata-only legacy rows are hidden.
+- Seven seeded shared categories with a name-sorted list and owner-only replacement/clearing of assignments. Document responses include category IDs, names and descriptions. Existing type definitions and assignments are preserved.
+- Owner-only tag replacement/clearing, with trimmed lowercase names, deduplication and limits of 20 unique tags per document and 50 characters per tag. Shared tag rows survive assignment/document deletion.
+- Username-or-email login, current-user lookup, password change and logout. Spring Security validates 15-minute bearer JWTs and checks current account state on every authenticated request.
+- Admin-only account creation with normalized unique identifiers, a hashed temporary password and a required first password change. Password change and logout revoke existing tokens.
+- Explicit first-admin bootstrap, which skips creation when accounts already exist. Temporary-password accounts may only change password or log out.
+- Public health endpoint, safe JSON errors and request examples in Bruno and HTTP files.
+- Source-built MinIO service, persistent private bucket and a storage adapter for generated-key upload, reading and deletion. API startup creates a missing bucket; bootstrap does not require storage access.
+- React login by username/email, required temporary-password change, ordinary password change and sign-out. In-memory sessions expire or end on authenticated `401`; private queries/UI are cleared and late responses ignored.
+- React document screens for paginated listing, validated multipart PDF upload (`202` stored without background queue), read-only details and `NOT_STARTED` processing status, independent metadata editing (including `null` description clearing), manual category multi-select (`PUT /documents/{id}/categories` including `Unclassified` clearing), normalized per-tag editing (`PUT /documents/{id}/tags` including empty clearing and `409` retry), authenticated PDF download with original filename, confirmed deletion and neutral `404` handling.
+- React/TypeScript/Vite foundation, CSS Modules, app error boundary and typed fetch client for JSON, multipart uploads, binary downloads, problem errors and request cancellation.
+- Multi-stage non-root Nginx web container (`frontend/Dockerfile`, `frontend/nginx.conf`) wired into Docker Compose on port `80` (configurable via `WEB_PORT`) with SPA `index.html` fallback, `/api/` proxying to `backend:8080` preserving `/api/v1`, JSON error preservation, 12 MiB multipart request limit and no response caching.
+- Explicit Docker-backed PostgreSQL `18.6` and source-built MinIO integration suite (`RealStorageIntegrationIT` via Testcontainers + Failsafe under `-Pintegration-tests`, with `-Ddocflow.test.minio-image` image reuse), JaCoCo `0.8.14` coverage enforcement strictly above `70%` (`0.71` line minimum; 80% target) and GitHub Actions CI reporting/verification.
 
-A document currently contains:
+The current routes and payloads are documented in [OpenAPI](../contracts/openapi.yaml); [README](../README.md#current-api) provides the quick reference. All document, category, authentication and account routes use `/api/v1`.
 
-| Field | Description |
-| --- | --- |
-| id | Database-generated identifier |
-| filename | Required, non-blank, maximum 255 characters |
-| contentType | Required, non-blank, maximum 255 characters |
-| description | Optional, maximum 255 characters |
-| createdAt | Automatically generated creation timestamp |
+## Technical foundation
 
-The content type is currently validated only as required text. The application does not inspect actual PDF content because the request contains JSON metadata rather than file bytes.
+Java 25, Spring Boot 4.1.1, Maven Wrapper, PostgreSQL 18.6, source-built MinIO, Testcontainers 2.0.5 and JaCoCo 0.8.14 form the backend and verification stack; Node 24.22.3, React 19.3.1, TypeScript 6.0.3, Vite 8.3.8, React Router 8.5.1, TanStack Query 5.107.1, Vitest 5.1.0 and `nginxinc/nginx-unprivileged:1.30-alpine` form the frontend and web serving stack. Docker Compose is the primary local environment.
 
-### Document types
+```text
+React SPA -> Nginx /api/ proxy -> Controller -> application service interface/implementation
+                                            -> repository interface -> JPA adapter -> PostgreSQL
+                                            -> storage port -> MinIO adapter -> MinIO
+```
 
-The following additional Sprint 1 foundation is implemented:
+HTTP DTOs, plain Java business models and JPA entities remain separate types. MapStruct maps their boundaries with strict unmapped-target checks. Endpoint-specific DTOs live with their controllers; authentication results/errors live with the service interface. Shared types retain separate files.
 
-- Create a document type
-- List all document types
-- Enforce a unique document type name at database level
-- Assign an existing type to an existing document
-- Persist the many-to-many relationship in the **document_document_types** table
+Services own transactions and authorization; repository queries enforce ownership. Open Session in View is disabled. Normal API startup uses `ddl-auto=update` in the `api` schema; disposable tests use `create-drop`, and bootstrap uses `validate`. The database volume retains rows across restarts. See [architecture](architecture.md) for schema limitations and design decisions.
 
-A document can have multiple types, and a type can belong to multiple documents. Example types include Invoice, Contract, and Certificate.
+## Verification
 
-The assignment is persisted but is not yet included in the document response. It therefore cannot currently be read through the document GET endpoint.
+The suite covers document behavior, validation, protected mapping fields, assignment/deletion semantics, account persistence and uniqueness, password hashing, bootstrap, JWT validation/revocation and owner isolation. Controller/service tests mock I/O; H2 tests exercise actual Spring wiring, generated mappers and persistence adapters.
 
-### Technical foundation
+Verification on 13 November 2026: `clean verify` passed **78 Surefire tests (0 failures, 0 errors, 0 skipped)** without Docker, achieving **92.93% line coverage (526/566 lines)** on handwritten API code (excluding generated `*MapperImpl` classes) against the JaCoCo `0.8.14` minimum gate (`0.71` / >70%). Coverage includes PDF validation, ownership, protected mapping, pagination, cleanup, category seeding/replacement, tag normalization/limits/shared persistence and bootstrap startup without storage or category seeding.
 
-- Java 25 and Spring Boot 4.1.1
-- Spring Web MVC for the REST API
-- Spring Data JPA and Hibernate for persistence
-- PostgreSQL 18.6 in Docker Compose
-- H2 for the isolated Spring application-context test
-- Separate request and response DTOs
-- Manual mapping between DTOs and JPA entities
-- Constructor injection in controllers and services
-- Jakarta Bean Validation for document requests
-- Maven Wrapper for reproducible builds
-- Multi-stage Docker image for the backend
-- GitHub Actions workflow for tests and Docker image verification
+With Docker running, the explicit `integration-tests` Maven profile (`RealStorageIntegrationIT` via Testcontainers `2.0.5` + Failsafe) passed **1 real-storage integration test (0 failures, 0 errors, 0 skipped)** against PostgreSQL `18.6` (`infra/postgres/01-api-schema.sql`) and the source-built MinIO image (reusing `-Ddocflow.test.minio-image=docflow-minio:ci`), bringing combined line coverage to **94.52% (535/566 lines)** above the 80% target. The integration suite verifies temporary-password enforcement, two-owner isolation (including `ADMIN` receiving `404`), `sample.pdf` upload/list/details/exact content download/metadata updates, category and tag replacement/clearing, invalid-input preservation and deletion removing MinIO objects and join rows while keeping shared `api.document_types`, `api.tags` and the other owner's document intact.
 
-## Current architecture
+Clean frontend installs (`npm ci`), lint, typecheck, formatting, **36 tests across 3 files** (`vitest run`) and production builds (`vite build`) passed on Node `24.22.3`. Component and transport tests cover validation, pagination, empty states, multipart/metadata/category/tag payloads, failed category loads preserving assignments, draft isolation across sections, `409` tag conflict retry, detail/list query consistency, object-URL cleanup, deletion flows, cache cleanup, expiry, late responses after switching sessions and problem errors.
 
-~~~text
-HTTP request
-    -> Controller
-    -> Service
-    -> Spring Data repository
-    -> PostgreSQL
-~~~
+Docker Compose configuration validation, the multi-stage non-root `docflow-web` build (`node:24.22.3-bookworm-slim` + `nginxinc/nginx-unprivileged:1.30-alpine`), API image build and pinned MinIO source build passed without bundling `node_modules`, `.env`, secrets or `backend:8080` hostnames into client assets. End-to-end verification through Nginx on `http://localhost` (port `80`, disposable Compose stack) passed admin bootstrap (`bootstrap-admin`), temporary-password onboarding and password changes for `admin` and `alice`, uploading `tests/fixtures/sample.pdf`, metadata/category/tag updates persisting across a full `docker compose restart`, byte-identical authenticated download (`SHA-256` match), second-owner `404` isolation, deletion, clean sign-out, empty browser `localStorage`/`sessionStorage`/cookies and a clean console/network log. Earlier checks also verified deep-route SPA fallback, `404`/`401` JSON preservation on `/api/` and missing assets, `10.5 MiB` forwarding to backend `413` vs. `13 MiB` Nginx rejection, `375px`/`320px` responsive layouts and offline error recovery. Disposable containers, networks and volumes were removed while pre-existing volumes stayed intact.
 
-The backend is organized as follows:
+GitHub Actions (`backend-ci.yml` and `frontend-ci.yml`) builds `docflow-minio:ci`, runs unit and integration tests once with `clean verify -Pintegration-tests -Ddocflow.test.minio-image=docflow-minio:ci`, publishes Surefire, Failsafe and combined JaCoCo reports, and builds `docflow-api:ci`. Frontend CI runs npm checks and builds `docflow-web:ci`. Current test commands and report paths are in [README](../README.md#build-and-test). Local verification of the consolidated command passed 78 unit tests, 1 PostgreSQL/MinIO integration test and the coverage gate after removing the unused Spring Boot Testcontainers dependency.
 
-~~~text
-backend/src/main/java/com/docflow/backend/
-├── controller/   REST endpoints
-├── dto/          Request and response models
-├── entity/       JPA entities and relationships
-├── mapper/       DTO/entity conversion
-├── repository/   Spring Data repositories
-└── service/      Application logic
-~~~
+## Sprint 2 scope and remaining work
 
-## Required API contract
+Sprint 2 delivers all planned authentication and owner-only PDF management capabilities through React/Nginx and local Docker Compose, including manual categories, normalized tags, automated PostgreSQL/MinIO integration verification and JaCoCo >70% coverage enforcement. Account creation stays API-only in Sprint 2; see [agreed contracts](architecture.md#sprint-2-contract-decisions) for contract boundaries.
 
-Default base URL: **http://localhost:8080**
+## Current limitations
 
-| **Method** | **Route** | **Success** |
-| --- | --- | --- |
-| GET | /api/health | 200 |
-| POST | /api/documents | 201 |
-| GET | /api/documents | 200 |
-| GET | /api/documents/{id} | 200 or 404 |
-| PUT | /api/documents/{id} | 200 or 404 |
-| DELETE | /api/documents/{id} | 204 or 404 |
+- OCR, search, messaging and AI processing remain pending.
+- Account listing/editing/disabling/reset and administration screens are deferred; login throttling is required before hosted access.
+- Category administration and classification approval/source metadata are deferred; current assignments are manual.
+- Existing `public`-schema records are not migrated; metadata-only rows are retained without being exposed as stored PDFs.
+- Browser reload ends the memory-only session until persistent cookie/session refresh is implemented in Sprint 5.
 
-The controllers implement this contract directly:
+## Setup and demonstration
 
-- POST returns **201 Created**.
-- Successful reads and updates return **200 OK**.
-- A successful delete returns **204 No Content**.
-- Read, update, and delete return **404 Not Found** for an unknown document ID.
-- Invalid document requests return **400 Bad Request**.
-
-### Additional document-type endpoints
-
-| Method | Route | Success |
-| --- | --- | --- |
-| POST | /api/document-types | 201 |
-| GET | /api/document-types | 200 |
-| POST | /api/documents/{documentId}/types/{typeId} | 200 |
-
-These endpoints extend the required core contract without changing its routes or status codes.
-
-## Persistence and configuration
-
-The application uses PostgreSQL by default. The main variables are documented in **.env.example**:
-
-| Variable | Example/default | Purpose |
-| --- | --- | --- |
-| POSTGRES_DB | docflow | Database name |
-| POSTGRES_USER | docflow | Database user |
-| POSTGRES_PASSWORD | docflow | Local example password; change it for your environment |
-| POSTGRES_PORT | 5432 | PostgreSQL host port |
-| API_PORT | 8080 | Backend host port with Docker Compose |
-| SERVER_PORT | 8080 | Backend port when Java is started directly |
-
-Hibernate currently uses **spring.jpa.hibernate.ddl-auto=update**. It updates the schema at startup, while PostgreSQL data is retained in the named **postgres18_data** volume. Changing credentials in **.env** does not change the credentials of an already initialized database volume.
-
-## Tests and continuous integration
-
-Run the complete backend verification from the backend directory:
-
-~~~bash
-./mvnw -B -ntp clean verify
-~~~
-
-Verified result on 16 October 2026: **27 tests, 0 failures, 0 errors, 0 skipped**.
-
-The test suite covers:
-
-- Document service CRUD behavior
-- Missing-document behavior for reads, updates, and deletes
-- Document-type assignment logic
-- Document controller routes, status codes, and request validation
-- Health endpoint route, status, and response body
-- Document type service and controller
-- Complete Spring application-context startup with H2
-
-GitHub Actions runs **clean verify** for pull requests and pushes to **dev** or **main**. After successful tests, it also verifies the backend Docker image build. A coverage gate and PostgreSQL integration tests are not configured yet.
-
-## Known limitations
-
-- Only metadata is stored; PDF upload and file storage are not implemented.
-- MinIO or another object store is not connected.
-- Authentication, authorization, and document ownership are not implemented.
-- Document types currently provide only create and list operations.
-- Assigned types are not included in document responses.
-- Assigning a missing document or type does not yet produce a controlled 404 response.
-- Document type requests do not yet have Bean Validation constraints.
-- Lists are not paginated and have no guaranteed order.
-- There is no centralized REST error representation.
-- **contracts/openapi.yaml** represents an earlier API design and is not aligned with the current unversioned routes.
-- Frontend, search, OCR, messaging, and AI classification are not implemented.
-
-## Usage and demonstration
-
-### Prerequisites
-
-- Docker with Docker Compose v2
-- JDK 25 when running the backend outside Docker
-- Network access during the first build to download Maven dependencies and Docker images
-
-### 1. Start the complete stack
-
-Run the commands from the repository root:
-
-~~~bash
-cp .env.example .env
-~~~
-
-Change the password in **.env** for your local environment, then start the stack:
-
-~~~bash
-docker compose config --quiet
-docker compose up --build --detach --wait
-docker compose ps
-~~~
-
-Follow the backend logs when needed:
-
-~~~bash
-docker compose logs --follow backend
-~~~
-
-### 2. Verify the health endpoint
-
-~~~bash
-BASE_URL=http://localhost:8080
-curl -i "$BASE_URL/api/health"
-~~~
-
-Expected status: **200 OK**
-
-Expected body:
-
-~~~text
-DocFlow REST Server is running!
-~~~
-
-### 3. Create a document
-
-~~~bash
-curl -i -X POST "$BASE_URL/api/documents" \
-  -H 'Content-Type: application/json' \
-  -d '{"filename":"invoice.pdf","contentType":"application/pdf","description":"October electricity invoice"}'
-~~~
-
-Expected status: **201 Created**
-
-The JSON response contains the generated ID. Use that value in the following commands:
-
-~~~bash
-DOCUMENT_ID=1
-~~~
-
-Replace 1 if the returned ID is different.
-
-### 4. List and retrieve documents
-
-~~~bash
-curl -i "$BASE_URL/api/documents"
-curl -i "$BASE_URL/api/documents/$DOCUMENT_ID"
-~~~
-
-Both successful requests return **200 OK**.
-
-### 5. Update document metadata
-
-~~~bash
-curl -i -X PUT "$BASE_URL/api/documents/$DOCUMENT_ID" \
-  -H 'Content-Type: application/json' \
-  -d '{"filename":"invoice-october.pdf","contentType":"application/pdf","description":"Updated electricity invoice"}'
-~~~
-
-Expected status: **200 OK**
-
-### 6. Demonstrate request validation
-
-~~~bash
-curl -i -X POST "$BASE_URL/api/documents" \
-  -H 'Content-Type: application/json' \
-  -d '{"filename":"","contentType":"application/pdf","description":"Invalid example"}'
-~~~
-
-Expected status: **400 Bad Request**
-
-### 7. Create and assign a document type
-
-Create a type:
-
-~~~bash
-curl -i -X POST "$BASE_URL/api/document-types" \
-  -H 'Content-Type: application/json' \
-  -d '{"name":"Invoice","description":"Invoices and payment requests"}'
-~~~
-
-Expected status: **201 Created**
-
-List the types and copy the returned ID:
-
-~~~bash
-curl -i "$BASE_URL/api/document-types"
-TYPE_ID=1
-~~~
-
-Replace 1 if the returned ID is different, then assign the type:
-
-~~~bash
-curl -i -X POST "$BASE_URL/api/documents/$DOCUMENT_ID/types/$TYPE_ID"
-~~~
-
-Expected status: **200 OK** with an empty body.
-
-Because assigned types are not yet exposed in the document response, the persisted join row can be shown directly in PostgreSQL:
-
-~~~bash
-docker compose exec db sh -c \
-  'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT * FROM document_document_types;"'
-~~~
-
-### 8. Delete the document and demonstrate 404
-
-~~~bash
-curl -i -X DELETE "$BASE_URL/api/documents/$DOCUMENT_ID"
-~~~
-
-Expected status: **204 No Content**
-
-Requesting the deleted document demonstrates the required missing-resource behavior:
-
-~~~bash
-curl -i "$BASE_URL/api/documents/$DOCUMENT_ID"
-~~~
-
-Expected status: **404 Not Found**
-
-### 9. Stop the stack
-
-~~~bash
-docker compose down
-~~~
-
-This retains the PostgreSQL volume. To deliberately delete all local DocFlow database data:
-
-~~~bash
-docker compose down --volumes
-~~~
-
-### Alternative: run the backend with Java
-
-Start only PostgreSQL:
-
-~~~bash
-docker compose up --detach --wait db
-~~~
-
-Load the trusted local **.env** file into the shell and start Spring Boot:
-
-~~~bash
-set -a
-source .env
-set +a
-cd backend
-./mvnw spring-boot:run
-~~~
-
-Alternatively, build and run the executable JAR:
-
-~~~bash
-cd backend
-./mvnw -B -ntp clean package
-java -jar target/backend-0.0.1-SNAPSHOT.jar
-~~~
-
-Reusable HTTP requests are also available in **tests/http/documents.http**.
+Use [README](../README.md) for cross-platform setup, signing-secret generation, first-admin bootstrap and build/test commands. Run the documented workflow with the [Bruno collection](../DocFlow-Requests/opencollection.yml) or [authentication](../tests/http/auth.http) and [document](../tests/http/documents.http) HTTP requests: bootstrap, change the temporary password, create an account, then upload/list/read/download/edit/tag/assign/delete a PDF.

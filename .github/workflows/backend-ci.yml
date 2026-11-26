@@ -19,15 +19,20 @@ jobs:
           java-version: '25'
           cache: maven
           cache-dependency-path: backend/**/pom.xml
-      - name: Verify backend tests
+      - name: Verify MinIO source image build
+        run: docker build --file infra/minio/Dockerfile --tag docflow-minio:ci infra/minio
+      - name: Verify backend unit and integration tests
         working-directory: backend
-        run: bash mvnw -B -ntp clean verify
-      - name: Publish test reports
+        run: bash mvnw -B -ntp clean verify -Pintegration-tests -Ddocflow.test.minio-image=docflow-minio:ci
+      - name: Publish test and coverage reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: backend-test-reports
+          name: backend-test-and-coverage-reports
           if-no-files-found: warn
-          path: backend/target/surefire-reports/
+          path: |
+            backend/apps/api/target/surefire-reports/
+            backend/apps/api/target/failsafe-reports/
+            backend/apps/api/target/site/jacoco/
       - name: Verify API Docker image build
         run: docker build --file backend/Dockerfile --tag docflow-api:ci .

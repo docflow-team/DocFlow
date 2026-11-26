@@ -1,0 +1,17 @@
+opencollection: 1.0.0
+info:
+  name: DocFlow-Requests
+request:
+  headers:
+  - name: Accept
+    value: application/json
+bundled: false
+extensions:
+  ignore:
+  - node_modules
+  - .git
+docs: Use Local. Run Login with local credentials; its token is captured only as a
+  runtime variable. Change a temporary password, then log in again. Protected requests
+  use accessToken. Documents belong to the logged-in user; categories are seeded at startup. Choose an ID from List categories before replacing assignments. Use Create user with an ADMIN token after password change; new accounts must
+  change their temporary password. Upload PDF uses the synthetic tests/fixtures/sample.pdf; choose another file if needed. Do not save real passwords or tokens.
+  See README and contracts/openapi.yaml for implemented behavior.

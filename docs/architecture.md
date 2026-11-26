@@ -1,6 +1,6 @@
 # DocFlow architecture
 
-This document records the intended architecture and agreed course requirements, not implementation progress. Keep the design learning-focused rather than production-ready. See the [sprint summary](sprint-summary.md) for progress and [README](../README.md) for verified usage commands.
+This document records the intended architecture and agreed course requirements, not implementation progress. Keep the design learning-focused rather than production-ready. See the [sprint summary](sprint-summary.md) for delivered functionality and verification and [README](../README.md) for verified usage commands.
 
 ## 1. Confirmed choices
 
@@ -14,7 +14,7 @@ This document records the intended architecture and agreed course requirements, 
 - Accepted defaults: owner-only document access, admin-maintained seven-label taxonomy, Gemini provider and Railway scheduled sessions with one hosting administrator.
 - Mobile deliverable: **React PWA**, confirmed by the user on 14 October 2026 as satisfying the smartphone-app requirement. No separate native/Capacitor project.
 - Infrastructure: pinned MinIO source build accepted; **Elasticsearch, Logstash and Kibana in containers both locally and during cloud sessions**. No continuous cloud operation.
-- Database schema: **`spring.jpa.hibernate.ddl-auto=create`**, following the lecturer recommendation and team decision. Hibernate recreates its mapped tables at application startup; their previous data is discarded. No Flyway migrations are planned.
+- Database schema: **`spring.jpa.hibernate.ddl-auto=update`**, the agreed development policy. Hibernate applies supported schema changes at application startup while retaining existing rows. No Flyway migrations are planned.
 
 Recommend a layered REST application with separate OCR, indexing and GenAI worker applications, plus a scheduled batch application. PostgreSQL owns structured data, MinIO stores files, Elasticsearch provides search, and RabbitMQ connects asynchronous processing. The course diagram explicitly specifies a monorepo with subprojects.
 
@@ -27,13 +27,13 @@ Docker Compose is the primary development and grading environment. Keep the requ
 | Course requirement | Design response |
 | --- | --- |
 | JDK LTS >=25, Spring Boot >=3.5/4 | Java 25 LTS and Spring Boot 4.1.1 |
-| REST, PostgreSQL ORM, repository pattern | Spring MVC, Spring Data JPA, Hibernate-generated tables (`ddl-auto=create`) |
+| REST, PostgreSQL ORM, repository pattern | Spring MVC, Spring Data JPA, Hibernate-generated tables (`ddl-auto=update`) |
 | Separate business and persistence entities; mapping framework | HTTP DTOs, business models, JPA entities, MapStruct |
 | Business components through interfaces; DI and validation | Application services, ports/adapters, constructor injection, Jakarta validation |
 | Upload, edit, delete, metadata, tags | Document API and React dashboard/detail views |
 | Full-text and fuzzy search | Elasticsearch projection and search service agent |
 | RabbitMQ and separate worker applications | OCR, indexing and GenAI applications |
-| PDF storage/OCR | MinIO in Compose from Sprint 1; PDFBox rasterization and Tesseract |
+| PDF storage/OCR | MinIO upload/storage carried into Sprint 2; PDFBox rasterization and Tesseract in Sprint 4 |
 | Generated summary persisted in PostgreSQL | Worker result consumed and saved by API |
 | Additional entities, not only 1:1 | Categories, current suggestions and many-to-many document-category assignments |
 | Separate webserver container, localhost port 80 | Nginx serving React and proxying `/api` |
@@ -41,12 +41,12 @@ Docker Compose is the primary development and grading environment. Keep the requ
 | Sprint 4 ELK in containers | Elasticsearch, Logstash and Kibana locally and in cloud sessions |
 | Separate daily XML batch application | Access-log import, database persistence, configurable paths/schedule, archiving |
 | Docker Compose throughout | Reproducible local/grading environment |
-| Coverage >70%, mocked unit tests, integration tests | Proposed 80% application line-coverage gate plus critical-path tests |
+| Coverage >70%, mocked unit tests, integration tests | Coverage gate above 70%, 80% target and critical-path tests |
 | GitFlow, PRs, Kanban, CI/CD, documentation | GitHub branches/Actions/Projects and design/test documentation |
 
 The rubric assigns 20 points each to functionality, non-functional requirements, architecture, development workflow and code-review knowledge. Containerized deployment alone is 10 points. Document decisions, diagrams, testing, lessons learned and tracked work. Every member should understand the complete system.
 
-The course's additional classification use case requires a many-to-many Document/Category relationship. Sprint 1 implements its domain/API/persistence foundation; live AI arrives in Sprint 5. The team confirmed three students, PWA acceptance, and a configurable scheduler demonstration on 14 October 2026. The PWA must work on a real phone with an AI-assistance record; the batch demonstration must exercise the scheduler and verify import/archive results.
+The course's additional classification use case requires a many-to-many Document/Category relationship. Sprint 1 delivered document types with create/list and additive assignments; completing category management, readable/replaced assignments and the required business/mapping boundaries is carry-over work for Sprint 2. Live AI arrives in Sprint 5. The team confirmed three students, PWA acceptance, and a configurable scheduler demonstration on 14 October 2026. The PWA must work on a real phone with an AI-assistance record; the batch demonstration must exercise the scheduler and verify import/archive results.
 
 ## 3. Component architecture
 
@@ -108,6 +108,8 @@ Test important business rules without starting Spring or a database. Mock I/O ra
 
 Use a shared MapStruct `@MapperConfig` for Spring-managed boundary mappers with constructor injection and `unmappedTargetPolicy = ReportingPolicy.ERROR`. Configure both the library and annotation processor. Explicitly ignore deliberately unmapped target fields with a reason; new target fields must not silently disappear. Keep business decisions in domain behavior, not mapper expressions, hooks or decorators.
 
+Keep endpoint-specific request/response records inside their controller and service-specific results/errors inside the service interface when this makes the code easier to navigate. Shared DTOs such as UserResponse retain a separate file. These are still separate types from business models and JPA entities; grouping related types does not remove the required boundaries.
+
 Use explicit edit DTOs with PUT for complete replacement of editable metadata, category details and account settings. Document which fields belong to each edit representation: required fields must be supplied, nullable fields may be explicitly cleared. IDs, ownership, processing state and audit fields are not editable. Apply validated changes through application/business behavior; do not blindly map request fields onto a JPA entity. No generic PATCH or three-state field-presence framework is planned.
 
 Test custom conversions, required/null values and protected fields. Straightforward generated field copies do not need repetitive tests that only mirror the generator.
@@ -117,16 +119,20 @@ Test custom conversions, required/null values and protected fields. Straightforw
 Use the following setting for the API and the batch application that own JPA-managed tables:
 
 ```properties
-spring.jpa.hibernate.ddl-auto=create
+spring.jpa.hibernate.ddl-auto=update
 ```
 
-Hibernate generates tables, constraints and sequences from the entity mappings, dropping and recreating the mapped database objects whenever the application's persistence context starts. Existing rows in those tables are lost, including on application restart or redeployment. This is intentional for the coursework environment and applies to local/grading and scheduled cloud sessions. `create` does not additionally drop the tables on normal shutdown, unlike `create-drop`. PostgreSQL and the target database must already be available.
+Hibernate initializes missing mapped tables and applies supported schema changes from entity mappings while retaining existing rows across restarts and redeployments. This applies to local/grading and scheduled cloud sessions. Automatic update is a development convenience, not a versioned migration system: column renames, changed constraints and new required fields with existing rows may need explicit SQL changes or a deliberate database reset. PostgreSQL and the target database must already be available. Disposable integration tests use `create-drop`. If data-preserving releases become a requirement, adopt versioned migrations and change normal startup to `validate`.
 
 Do not use Flyway or a competing table-creation script for these same tables. Provision the API and `audit` namespaces explicitly before Hibernate needs them; keep each application's entity scanning and schema mappings restricted to its owned tables. Workers without JPA-owned tables must not initialize the API or audit tables. Use a long-lived batch application with Spring scheduling; no Spring Batch framework metadata or job repository is needed for the initial importer.
 
+The API uses the `api` schema, provisioned by `infra/postgres/01-api-schema.sql`; that script creates only the namespace. Provision `audit` with the batch feature. The explicit `bootstrap-admin` profile is a one-off validation-only command: it runs without a web server and validates the existing API tables, then exits. Document HTTP/application components, storage, JWT initialization and category seeding are excluded from this command. It must retain `ddl-auto=validate`; normal API restarts preserve accounts and do not require a fresh bootstrap. Bootstrap skips creation if any account exists and never resets its credentials. It is run by one operator at a time; concurrent bootstrap commands are outside the initial setup procedure. See README for commands.
+
 Use repeatable fixtures and the explicit admin bootstrap command after schema creation to prepare demonstrations. Resetting API tables loses users, document metadata, current classification suggestions, assignments and processing status; resetting batch tables loses imported access events and import markers. Idempotency guarantees apply while those records exist, not across a deliberate database reset.
 
-MinIO objects, RabbitMQ messages, Elasticsearch indexes and archived XML files are not reset by Hibernate. The reset runbook must pause consumers and explicitly reconcile or reset the relevant demonstration state before processing resumes, so stale jobs and search hits cannot refer to deleted records. Preserve reusable input fixtures separately and restage XML when a fresh import is needed. Named volumes preserve storage between container runs but do not override `ddl-auto=create`.
+MinIO objects, RabbitMQ messages, Elasticsearch indexes and archived XML files are not reset by Hibernate. For a deliberate database reset, the reset runbook must pause consumers and explicitly reconcile or reset the relevant demonstration state before processing resumes, so stale jobs and search hits cannot refer to deleted records. Preserve reusable input fixtures separately and restage XML when a fresh import is needed. Named volumes and `ddl-auto=update` preserve existing database rows between container runs; deleting a volume deliberately removes those rows.
+
+Existing pre-authentication metadata may have a null owner while Hibernate updates the schema. Owner-scoped repository queries exclude these rows; no automatic reassignment is performed. New API-created documents receive the authenticated user ID, and metadata mapping cannot change it.
 
 ### Persistence relationships and deletion
 
@@ -136,7 +142,7 @@ Deleting a document removes its owned rows and metadata in a database transactio
 
 Workers check document existence through a small internal API protected by a backend-only service credential before processing/writing results; API result consumers discard results for missing documents. This reduces stale work but does not eliminate a delete/worker race: a worker can still recreate an external object or index entry after checking. Accept this limitation for the student project and use manual cleanup or a fresh demo environment when needed. Do not claim atomic deletion across services.
 
-Test assignment removal, document deletion and preservation of shared categories/users against PostgreSQL. Keep batch audit document references as external identifiers rather than cross-schema JPA relationships, because API and audit tables are recreated independently.
+Test assignment removal, document deletion and preservation of shared categories/users against PostgreSQL. Keep batch audit document references as external identifiers rather than cross-schema JPA relationships, because API and audit tables have independent ownership and lifecycles.
 
 ### Processing flow
 
@@ -145,6 +151,8 @@ Test assignment removal, document deletion and preservation of shared categories
 3. OCR fetches the original PDF, rasterizes it with PDFBox, runs Tesseract with limits/timeouts, stores extracted text under a deterministic key and publishes its result before acknowledging the input.
 4. The API saves the OCR result and publishes separate indexing, summary and classification requests after commit. Track each stage independently so an AI failure does not prevent search. Apply the same visible-failure and manual-retry approach to failed downstream publishing.
 5. The indexing worker writes by document ID. The GenAI worker returns a summary and current category suggestions through separate handlers. API consumers save results; React polls while processing is active.
+
+This flow starts with RabbitMQ in Sprint 3. Sprint 2 stores the validated original PDF and metadata without submitting background work. As confirmed on 12 November 2026, upload still returns `202 Accepted`, with a processing URL and `NOT_STARTED` stages. This compatibility choice does not mean a job has been queued. The Sprint 2 UI shows that the PDF is stored and processing is not available yet; it does not poll or offer processing retries.
 
 Use durable queues, persistent messages, manual acknowledgements, bounded retries and a dead-letter queue for repeatedly failing work. Messages contain document/request IDs, object keys and correlation IDs rather than PDF bytes. Store only current stage status, current request ID and last error on the document; reuse that request ID for broker retries and ignore already-applied or superseded results. This avoids separate processing-job and consumed-event tables. Prevent overlapping user requests for the same stage.
 
@@ -180,12 +188,12 @@ Workflow: upload -> OCR -> classification -> **awaiting user review** -> user se
 | Study material | Lecture slides, assignments and study notes |
 | Report | Project, technical or inspection report |
 
-These seven labels are the accepted initial taxonomy, editable by the administrator. They can overlap: a formal tuition invoice may be both Invoice and Official correspondence. Keep definitions in the taxonomy, allow zero accepted labels (Unclassified is a UI state), and use ordinary tags for topics such as housing or employment. Start with English/German PDFs.
+These seven labels are seeded for Sprint 2; administrator editing arrives with classification in Sprint 5. They can overlap: a formal tuition invoice may be both Invoice and Official correspondence. Keep definitions in the taxonomy, allow zero accepted labels (Unclassified is a UI state), and use ordinary tags for topics such as housing or employment. Start with English/German PDFs.
 
 
 Allow only known active category IDs, validate structured output, reject malformed/duplicate/excessive suggestions and permit an unclassified result. Recheck categories when saving suggestions and confirming assignments; a category may have been deactivated while processing. Numeric model-confidence scores are unnecessary for the initial review UI. Treat document text as untrusted data; it must not authorize operations or create categories. Use distinct prompts/contracts for summary and classification.
 
-Sprint 1 includes category CRUD, assignments, additional entity relationships, mappings, business rules, API and a classifier interface. Use deterministic fixtures in tests and clearly identify unimplemented AI behavior. Live classification, the GenAI worker and the complete review workflow arrive in Sprint 5, as confirmed by the team. Do not require an LLM account for Sprint 1.
+Sprint 2 completes category listing and manual assignment with simple business rules and mapping boundaries; taxonomy administration and approval metadata wait for Sprint 5. Add classification suggestions, a classifier interface and fixtures with the classification feature rather than creating unused scaffolding now. Live classification, the GenAI worker and the complete review workflow arrive in Sprint 5, as confirmed by the team. Sprint 2 needs no LLM account.
 
 ### Proposed API
 
@@ -200,34 +208,106 @@ Sprint 1 includes category CRUD, assignments, additional entity relationships, m
 
 Document permissions, pagination, upload limits, concurrency conflicts and error responses in OpenAPI. Keep an exported OpenAPI snapshot and example `.http` requests. The course explicitly makes server-code generation optional.
 
+### Sprint 2 contract decisions
+
+Sprint 2 is a focused local document-management increment, revised on 13 November 2026. A user can log in and manage their own PDFs through React/Nginx, including metadata, tags and manual categories. Docker Compose must run the complete workflow without cloud or AI accounts.
+
+Keep the completed module structure, required layers/interfaces, MapStruct, user persistence and explicit admin bootstrap. Add modules and dependencies only when their feature needs them. The whole-project API above includes later work; the following is the Sprint 2 subset.
+
+#### Routes and compatibility
+
+Use `/api/v1` for application endpoints and retain public `GET /api/health` for container checks. Replace temporary document/type routes as their replacements land. Update OpenAPI, Bruno and HTTP examples alongside each implemented endpoint; the export documents only currently implemented routes.
+
+| Method and path (relative to `/api/v1`) | Request / result |
+| --- | --- |
+| `POST /auth/login` | `{login, password}`; returns a 15-minute bearer token and user information |
+| `GET /auth/me` | Current authenticated user |
+| `POST /auth/logout` | Revoke outstanding tokens; `204` |
+| `PUT /auth/password` | `{currentPassword, newPassword}`; revoke tokens and return to login; `204` |
+| `POST /admin/users` | ADMIN creates `{username, email, role, temporaryPassword}`; `201` with safe UserResponse and Location |
+| `POST /documents` | Multipart `file`, `title`, optional `description`; `202` UploadResponse |
+| `GET /documents` | Paginated owner-only list |
+| `GET /documents/{id}` | Owner-only document details |
+| `PUT /documents/{id}/metadata` | Replace `{title, description}` |
+| `DELETE /documents/{id}` | Delete own document; `204` |
+| `GET /documents/{id}/content` | Download own PDF attachment |
+| `GET /documents/{id}/processing` | Read the non-active Sprint 2 processing status |
+| `GET /categories` | Read the seven seeded categories |
+| `PUT /documents/{id}/categories` | Replace own document's `{categoryIds: [...]}` |
+| `PUT /documents/{id}/tags` | Replace own document's `{tags: [...]}` |
+
+Only account creation is needed for administration in this sprint; use Bruno or HTTP examples rather than building an admin screen. Created accounts are enabled, require a password change and start at token version 0; these fields and the generated ID are server-controlled. Username/email conflicts return `409`. Users cannot read another owner's documents, including when they are administrators. Temporary-password accounts may only change their password or log out. Keep tokens in memory; logout/expiry clears private frontend state.
+
+#### Data and validation
+
+- Keep HTTP DTOs separate from business models and JPA entities. IDs are generated positive `Long` values; timestamps use ISO 8601 UTC. Never expose password hashes, token versions or object-store keys.
+- UserResponse contains `id`, `username`, `email`, `role`, `enabled`, `mustChangePassword`. TokenResponse contains `accessToken`, `tokenType=Bearer`, `expiresIn=900`, `user`.
+- DocumentResponse contains `id`, `title`, nullable `description`, `originalFilename`, `contentType=application/pdf`, `sizeBytes`, `createdAt`, `updatedAt`, `categories`, `tags`.
+- CategoryResponse contains `id`, `name`, nullable `description`. Category maps the original DocumentType concept through one taxonomy and simple many-to-many assignments. Add approval/source metadata and category activation rules with classification, not now.
+- Retain the user's explicit upload decision: `202 Accepted`, a Location header and UploadResponse containing `document`, `processingUrl`, `processing`. ProcessingResponse contains `documentId`, `processingAvailable=false` and four `NOT_STARTED` stages (`ocr`, `indexing`, `summary`, `classification`). No workers, polling, retries or persisted processing-request state are needed in Sprint 2.
+- Require a non-empty, parseable, unencrypted PDF, at most 10 MiB and 1-50 pages. Use PDFBox for validation. Allow 12 MiB total multipart requests and align Nginx limits. Treat the original basename as metadata only; generate storage keys server-side.
+- Title: trimmed, non-blank, at most 255 characters. Description: nullable, at most 255 characters. Original filename: basename without control characters, at most 255 characters.
+- Categories: seed the seven agreed labels once, accept known IDs only and reject duplicate IDs. Seed only missing names at normal startup; retain existing IDs, descriptions and custom labels. Bootstrap does not seed categories. Keep the existing physical `document_types` and `document_document_types` tables/columns to preserve data under Hibernate `update`. Replacement may clear all assignments. Preserve shared categories/users on document deletion. No inactive-category rules or taxonomy editing in Sprint 2.
+- Tags: trim, lowercase with `Locale.ROOT` and deduplicate; allow at most 20 unique normalized names per document and 1-50 characters per name. Reject blank/null entries; replacement may clear all assignments. Return sorted names in document responses. Use shared `tags` rows and `document_tags` joins, preserving shared rows when assignments/documents are deleted; no tag administration, autocomplete or orphan-pruning workflow. Concurrent first use of the same name may produce a unique-constraint conflict (`409`); retry manually rather than adding locking/upsert infrastructure.
+- Usernames: 3-50 ASCII letters/digits/dots/underscores/hyphens; emails: valid and at most 254 characters. Normalize identifiers consistently and enforce uniqueness. Passwords: at least 8 characters and at most 72 UTF-8 bytes; never normalize them. Roles: USER or ADMIN.
+
+#### Lists, errors and storage
+
+Use a simple page DTO `{items, page, size, totalElements, totalPages}` for documents: zero-based page, default size 20, maximum 100, newest first. Categories are a name-sorted array. Category filtering can arrive with search.
+
+Use complete PUT representations and ordinary transactions. Validate a replacement before saving it; protected fields are never editable. Concurrent edits use last successful write wins. Return consistent safe JSON errors: `400` invalid input, `401` unauthenticated, `403` role/password-change restrictions, `404` missing/not owned, `409` duplicate account identifiers, `413` size limit and `415` unsupported media type. Use the same login failure message for unknown users, wrong passwords and disabled accounts. Downloads use `application/pdf`; `204` responses have no body.
+
+Store PDF bytes in MinIO and metadata in PostgreSQL. On failed metadata persistence, attempt object cleanup. Delete metadata/owned rows transactionally, then attempt object deletion. Log failed cleanup for manual recovery; no distributed transaction or cleanup framework. Preserve required layers and meaningful tests. Verify the core workflow against PostgreSQL/MinIO and enforce the course's coverage requirement above 70%; 80% remains a target.
+
+Validation and downloads hold at most the accepted 10 MiB PDF in memory. The application uses explicit database transaction boundaries for upload and deletion so cleanup follows the actual commit outcome. Metadata-only legacy rows remain stored but are excluded from PDF queries when their object key is absent; the existing physical `filename` column is retained. New timestamps use UTC instants; a JPA callback maintains the update timestamp without requiring one on legacy rows.
+
+#### Deferred work
+
+- Account listing/editing/disabling/reset endpoints and administration screens: later account-management increment. Add last-active-admin protection when demotion/disabling becomes possible.
+- Taxonomy creation/editing/activation and UI, assignment approval/source metadata: classification increment (Sprint 5).
+- Search/filtering, messaging, OCR, AI, processing retries and PWA installation: their existing later sprints.
+- Persistent login across reloads (refresh tokens with `HttpOnly`/`SameSite`/CSRF handling): scheduled for Sprint 5 alongside the installable PWA.
+- Hosting feasibility/deployment: a separate investigation outside Sprint 2 acceptance.
+- Login throttling: before hosted access; no rate-limiter infrastructure in the local Sprint 2 increment.
+
 ## 5. Version baseline
 
 Prefer LTS runtimes and compatible stable dependencies. Keep Spring Boot's managed versions rather than pinning every transitive library independently. Build files and container definitions are the source of truth for installed versions.
 
-| Current component | Version/source |
+| Component | Installed baseline or planned candidate |
 | --- | --- |
 | Java / Spring Boot | Java 25 LTS / Boot 4.1.1 in `backend/pom.xml` |
 | Maven Wrapper | Maven 3.10.0, Wrapper 3.3.4 |
-| MapStruct / springdoc | 1.6.3 / 3.1.1 |
-| PDFBox / MinIO SDK | 3.0.8 / 9.0.3 |
-| OkHttp JVM | Explicit 5.3.2 dependency required by the MinIO SDK in Maven |
-| JaCoCo | 0.8.14; 80% application line-coverage gate |
-| PostgreSQL | Compose: 18.6; disposable tests: 18.3 Alpine |
-| MinIO server | Pinned source release and commit in `infra/minio/Dockerfile` |
-| Java images | Pinned Temurin 25 images in `backend/Dockerfile` |
+| MapStruct | 1.6.3 library and annotation processor in `backend/apps/api/pom.xml` |
+| Spring Security / JWT | Boot-managed security and OAuth2 resource-server starters with JOSE support |
+| springdoc | Planned candidate: 3.1.1; not installed |
+| PDFBox | 3.0.8 in `backend/apps/api/pom.xml` |
+| MinIO SDK / OkHttp JVM | 9.0.3 / 5.3.2 in `backend/apps/api/pom.xml` |
+| JaCoCo | 0.8.14 (`backend/apps/api/pom.xml`) enforcing strictly >70% line coverage (`0.71` minimum; 80% target; excludes `*MapperImpl`) |
+| PostgreSQL | Compose: 18.6; Testcontainers `-Pintegration-tests` suite: 18.6 with `infra/postgres/01-api-schema.sql` |
+| Testcontainers | 2.0.5 (BOM-managed by Spring Boot 4.1.1) for explicit PostgreSQL/MinIO integration verification |
+| MinIO server | `RELEASE.2025-10-15T17-29-55Z`, source revision `9e49d5e7a648f00e26f2246f4dc28e6b07f8c84a`; SHA-256 checked in `infra/minio/Dockerfile`, built with Go 1.27.4 |
+| Java images | Maven/Temurin 25 tags in `backend/Dockerfile`; not digest-pinned |
+| Frontend runtime | Node.js 24.22.3 in `frontend/.node-version`; npm lockfile committed |
+| React / Vite / TypeScript | 19.3.1 / 8.3.8 / 6.0.3 in `frontend/package.json` |
+| Routing / server state | React Router 8.5.1 / TanStack Query 5.107.1 |
+| Frontend checks | ESLint 10.14.0, typescript-eslint 8.72.2, Prettier 3.10.1, Vitest 5.1.0, React Testing Library 16.3.3 and jsdom 31.0.1 |
+| Web server | `nginxinc/nginx-unprivileged:1.30-alpine` (Nginx 1.30.6) in `frontend/Dockerfile` and `frontend/nginx.conf` |
 
-Real storage integration tests build the same MinIO Dockerfile. Keep its source archive and license notices. The pinned source-build approach is an accepted team decision; do not replace it with an assumed `latest` image.
+Verify planned dependency compatibility when each feature is introduced; candidate versions are not installed-version evidence. Real storage integration tests will build the same MinIO Dockerfile. Keep its source archive and license notices. The pinned source-build approach is an accepted team decision; do not replace it with an assumed `latest` image.
 
-When implementing the frontend, use Node.js 24 LTS, React 19, TypeScript and Vite with a committed npm lockfile. Check package engine/peer compatibility then, particularly TypeScript with typescript-eslint. Select worker, broker, ELK, Nginx and PWA plugin versions when introducing those components; keep Elasticsearch, Logstash and Kibana versions matched. Add no speculative retry/circuit-breaker library. Framework features and bounded retries are sufficient initially.
+The MinIO image retains the exact source archive, LICENSE, NOTICE and CREDITS in `/usr/share/doc/minio/`. Its [upstream release](https://github.com/minio/minio/releases/tag/RELEASE.2025-10-15T17-29-55Z) identifies the source revision; the [SDK build](https://github.com/minio/minio-java/blob/9.0.3/build.gradle) specifies the matching OkHttp version. Compose runs it with a named volume, local-only ports and a readiness check. The API's `DocumentStorage` interface hides the SDK; its adapter generates object keys and creates the configured private bucket only if missing. Bootstrap excludes storage initialization. Bucket setup assumes one API instance during local startup; no initialization container, shared adapter module or cleanup framework is needed.
+
+The frontend uses Node.js 24 LTS, React 19, TypeScript and Vite with a committed npm lockfile. TypeScript 6.0.3 stays within [typescript-eslint's supported range](https://typescript-eslint.io/users/dependency-versions/); do not select the unsupported TypeScript 7 latest tag. Keep one TypeScript configuration and a Vite/Vitest configuration, CSS Modules and shared global styles. The typed fetch client uses relative `/api/v1` paths, explicit bearer tokens, JSON/FormData request bodies, JSON/Blob responses, safe problem errors and cancellation signals. It does not persist tokens or cache API responses. Vite proxies `/api` to the local backend without rewriting `/v1`. React Router protects authenticated routes; TanStack Query holds server data while a small Context holds the in-memory session. Add other feature folders with their screens. Select worker, broker, ELK, Nginx and PWA plugin versions when introducing those components; keep Elasticsearch, Logstash and Kibana versions matched. Add no speculative retry/circuit-breaker library. Framework features and bounded retries are sufficient initially.
 
 ## 6. Repository organization and containers
 
 - `backend/`: Maven parent/Wrapper and `apps/api`, organized by feature with API, application/domain, persistence, integration and configuration packages.
 - Add separate `apps/ocr-worker`, `apps/indexing-worker`, `apps/genai-worker`, and `apps/batch-worker` as their sprint features arrive. Share message contracts when needed, never JPA entities or a common business model. Add focused cross-application tests with those features.
-- `frontend/`: React/PWA application. Group by feature, extracting shared API/components only for real reuse. Maven builds Java; npm builds React.
-- `infra/`: current MinIO Dockerfile and later Nginx, RabbitMQ, Elasticsearch, Logstash and Kibana configuration.
+- `frontend/`: React/PWA application, plus its multi-stage Nginx image and co-located `nginx.conf`. Group by feature, extracting shared API/components only for real reuse. Maven builds Java; npm builds React.
+- `infra/`: PostgreSQL namespace provisioning and the MinIO source Dockerfile; RabbitMQ, Elasticsearch, Logstash and Kibana configuration arrive with their features.
 - `contracts/`: exported OpenAPI and later versioned event schemas and XML XSD. `tests/`: HTTP examples and later end-to-end fixtures/scenarios.
-- `docs/`: architecture here, progress/results in the sprint summary, setup/usage in README. Add other documents/scripts only when they have a concrete purpose.
+- `docs/`: architecture here, delivered functionality/verification in the sprint summary, setup/usage in README. Add other documents/scripts only when they have a concrete purpose.
 
 This describes responsibilities, not mandatory empty folders. Keep course downloads, local settings, secrets, uploaded files, caches and build output outside Git.
 
@@ -249,7 +329,7 @@ Deploy only through manual workflows after successful CI and stop paid compute a
 
 The batch job imports **external access logs**, not OCR jobs. Supply an XSD and sample XML containing source-system ID, stable event ID, document reference, timestamp and action. Disable external XML entity resolution. Deduplicate by source/event ID and file checksum; commit audit rows/import status before archiving. Keep failed files and reasons separately; reruns must not duplicate data.
 
-Configure schedule, timezone, input path, filename pattern and archive/error paths. Proposed daily schedule: 01:00 `Europe/Vienna`. Run the separate batch application as a long-lived process using Spring `@Scheduled`, preserving literal folder semantics. Each scheduled invocation calls the import service within the running application; it must not restart Spring or recreate the persistence context. With `ddl-auto=create`, a new application process would erase its previous audit/import records. Restarting the application still intentionally resets those tables; restarting it for every daily run is not the design. Hosted files need a delivery path: API uploads XML to a MinIO inbox prefix and the batch worker stages it into its own folder; it cannot mount the API's disk. Keep this staging adapter small; no general file-delivery framework is needed.
+Configure schedule, timezone, input path, filename pattern and archive/error paths. Proposed daily schedule: 01:00 `Europe/Vienna`. Run the separate batch application as a long-lived process using Spring `@Scheduled`, preserving literal folder semantics. Each scheduled invocation calls the import service within the running application; it must not restart Spring or recreate the persistence context. `ddl-auto=update` preserves audit/import records across application restarts; restarting for every daily run is still unnecessary. Hosted files need a delivery path: API uploads XML to a MinIO inbox prefix and the batch worker stages it into its own folder; it cannot mount the API's disk. Keep this staging adapter small; no general file-delivery framework is needed.
 
 During scheduled cloud sessions, run the separate batch application with its own volume and demonstrate both the configured scheduler and a controlled manual trigger. It cannot run daily while the deployment is stopped. The local Compose deployment provides the daily scheduler when running. No continuous cloud execution is planned; this is a confirmed team decision. Object-storage delivery is only a staging mechanism; retain the required folder scanning, configured pattern and archive behavior.
 
@@ -261,7 +341,7 @@ Use the same React application as an installable PWA. The user confirms that thi
 
 Generate the Web App Manifest and service worker with `vite-plugin-pwa` (Workbox), configured for name, start URL, scope, standalone display mode and suitable icons; serve over HTTPS. Use responsive upload/list/detail/search/classification-review screens and show processing status on a phone. Build the PWA using AI coding assistance and record the generated work and human verification for the course requirement.
 
-Cache only the public app shell and versioned static assets. Do not cache login responses, API requests, document downloads or user data. Upload, search and processing require connectivity; show an explicit offline state instead of pretending these work offline. Keep tokens in memory as specified in section 9. Provide a controlled update/reload flow to avoid mixing old frontend assets with a new release.
+Cache only the public app shell and versioned static assets. Do not cache login responses, API requests, document downloads or user data. Upload, search and processing require connectivity; show an explicit offline state instead of pretending these work offline. Keep access tokens in memory as specified in section 9; Sprint 5 adds refresh-based session restoration across reloads and PWA restarts. Provide a controlled update/reload flow to avoid mixing old frontend assets with a new release.
 
 Include a real-phone acceptance check: install or add to home screen, launch standalone, log in, upload a sample PDF, search, inspect results and confirm multiple labels. Check offline messaging, logout and an app update. Browser install behavior varies; document the tested browser/device and provide instructions. `vite-plugin-pwa` replaces the earlier hand-written manifest/`sw.js` approach; it introduces no runtime framework beyond Workbox, which it bundles.
 
@@ -279,11 +359,13 @@ Admins create a temporary password which is delivered directly to the intended u
 
 ### Recommended authentication transport
 
-Use a short-lived signed JWT access token (accepted default lifetime 15 minutes), issued after Spring Security authenticates the password. Use Spring Security's JWT encoder/decoder and JOSE/resource-server support at the existing managed version; no custom cryptography or extra authentication service. Validate signature, issuer, audience and expiry. This is a local login/token protocol, not a claim of implementing a complete OAuth authorization server. [Spring JWT support](https://docs.spring.io/spring-security/reference/servlet/oauth2/resource-server/jwt.html).
+Use a short-lived signed JWT access token (accepted default lifetime 15 minutes), issued after Spring Security authenticates the password. Use Spring Security's JWT encoder/decoder and JOSE/resource-server support at the existing managed version; no custom cryptography or extra authentication service. Validate signature, issuer, audience and expiry. The API uses HS256 with an environment-supplied random signing secret of at least 32 UTF-8 bytes, issuer `docflow` and audience `docflow-api` (configurable through properties). Bootstrap does not require the signing secret. This is a local login/token protocol, not a claim of implementing a complete OAuth authorization server. [Spring JWT support](https://docs.spring.io/spring-security/reference/servlet/oauth2/resource-server/jwt.html).
 
-For the student MVP keep the token **in memory**, send it explicitly in the Authorization header, and require login again after expiry or reload. Do not persist passwords or tokens in localStorage. This avoids adding refresh-token and cross-site-cookie complexity. The installed PWA uses the same in-memory approach; persistent login is a later feature. Read account enabled/password-change state and token version on authenticated requests; increment token version on password change, reset, disablement and logout to revoke outstanding tokens (logout is global for this simple design).
+For the Sprint 2-4 student MVP keep the token **in memory**, send it explicitly in the Authorization header, and require login again after expiry or reload. Do not persist passwords or tokens in localStorage. This avoids adding refresh-token and cross-site-cookie complexity early. Persistent login across reloads (using an `HttpOnly` refresh cookie, silent startup refresh/rotation for an in-memory access token and revocation on logout/password change) arrives in Sprint 5 alongside the installable PWA. Read account enabled/password-change state and token version on authenticated requests; increment token version on password change, reset, disablement and logout to revoke outstanding tokens (logout is global for this simple design).
 
-Use HTTPS and exact allowed origins; do not enable credential cookies. Limit login attempts and return the same outward message for unknown login/wrong password. Disable browser HTTP Basic/form-login defaults for the bearer API; only a strictly bearer-only API can omit cookie-oriented CSRF protection. If cookie authentication is added later, revisit CSRF/SameSite/credentials together.
+The frontend seeds current-user query data from login, skipping `/auth/me` for temporary-password accounts because that endpoint is forbidden until their password changes. Password change requires a fresh login. Expiry and authenticated `401` responses end the session; a rejected login remains a form error. Logout clears private state immediately, even if server revocation fails. Session changes abort requests, cancel and clear queries, remount private UI and reject late results from the previous session. Credentials stay in form/request memory and are not mutation variables or cached responses. Queries have no automatic retries; requests fail visibly offline rather than waiting to run after reconnection.
+
+Use HTTPS and exact allowed origins; do not enable credential cookies for the Sprint 2-4 bearer API. Add login throttling before hosted access and return the same outward message for unknown login/wrong password. Disable browser HTTP Basic/form-login defaults for the bearer API; only a strictly bearer-only API can omit cookie-oriented CSRF protection. When Sprint 5 introduces `HttpOnly` refresh cookies for persistent login, configure CSRF protection, `SameSite` attributes and credentialed CORS origins together.
 
 Keep provider/infrastructure credentials on backend services. Use synthetic demo documents. Bound PDF size/pages, queue concurrency, request rates, prompt input/output and AI calls. Log IDs, stages, durations and error categories, not document content or credentials. Carry correlation IDs across HTTP/queues. Provide health reporting, failed-job visibility and authenticated retry/reindex actions.
 
@@ -311,7 +393,7 @@ GitHub Actions on PRs and pushes to `dev`/`main` should:
 5. Build images and provide a full Compose smoke-test command. Before each sprint submission, verify the complete relevant stack, including log ingestion through Logstash and visibility in Kibana. Expensive full-stack checks may run in a manual pre-release workflow; ordinary PR checks remain fast.
 6. Publish reports and verify that the submitted ZIP contains the reviewed source/configuration/fixtures and excludes secrets/caches.
 
-The current backend workflow implements Java 25 Wrapper `clean verify`, disposable PostgreSQL integration tests, a JaCoCo 80% application line-coverage gate, report artifacts and a repository-root API Docker build. Frontend, full-system scenarios, ZIP checks and cloud workflows remain planned; do not infer those deliverables from the backend CI file.
+The backend workflow runs Java 25 Wrapper `clean verify`, uploads Surefire reports and builds the API and MinIO Docker images. The suite includes mocked service/controller tests, domain and mapping tests, and H2 application-context/adapter round trips. A separate frontend workflow uses the pinned Node version and `npm ci`, then runs lint, typecheck, formatting, Vitest and the Vite production build. Ordinary backend verification (`clean verify`), explicit Docker-backed PostgreSQL/MinIO integration testing (`verify -Pintegration-tests`, optionally reusing a built MinIO image via `-Ddocflow.test.minio-image`), JaCoCo coverage enforcement (`>70%`), and API/MinIO/web image builds run in GitHub Actions with Surefire, Failsafe, and JaCoCo report artifacts. Full Sprint 3-6 processing/search scenarios, ZIP checks, and cloud workflows remain planned.
 
 ### Simple cloud deployment
 
@@ -319,7 +401,7 @@ Use a manually triggered GitHub Actions workflow to deploy a selected passing `m
 
 The session owner sets a shutdown reminder, runs the stop workflow and checks that paid compute has stopped. Keep the provider spending controls and bounded AI usage described in section 7. This is a deliberate manual operational responsibility; no automatic time-based shutdown guarantee is claimed.
 
-Because `ddl-auto=create` resets tables, stop the old applications/workers before starting a fresh demo session. Let the API and long-lived batch application initialize their own tables once, reset stale demo messages/indexes/files as needed, bootstrap sample data, then start processing. Keep one schema-owning instance per set of tables. If deployment fails, manually redeploy a known-good commit and prepare fresh demonstration data; data-preserving rollback is outside scope.
+Normal deployments use `ddl-auto=update` and retain existing rows. Let the API and long-lived batch application initialize/update their owned tables before processing. Bootstrap sample data only when needed. For a deliberate fresh-data demonstration, stop applications/workers, reset the database and stale demo messages/indexes/files together, then initialize and bootstrap before restarting processing. Keep one schema-owning instance per set of tables. If deployment fails, manually redeploy a known-good commit only with a compatible schema, or prepare a fresh demonstration database; automatic data-preserving rollback is outside scope.
 
 Perform one small live AI check before demonstrations, since stubbed tests cannot verify provider integration. Document clean-checkout startup/test commands so grading can run locally without paid hosting.
 
@@ -337,11 +419,11 @@ These are starting responsibilities, not permanent silos. Student C's workload g
 
 | Sprint | Deliverable |
 | --- | --- |
-| 1 | Java API, PostgreSQL, MinIO object storage for uploads, Hibernate schema creation, layered document/classification/category entities, MapStruct, repositories, REST/OpenAPI, tests, Compose and CI; classification domain/fixtures only, no live LLM |
-| 2 | React/Nginx, dashboard/detail/upload, validation, authentication, taxonomy/assignment UI and initial managed-container deployment spike |
+| 1 | Delivered metadata-only Java API, PostgreSQL, document types/additive assignments, manual DTO/entity mapping, tests, Compose and backend CI; storage and the complete intended layering/category foundation carried forward |
+| 2 | Complete layers/MapStruct, login/basic account creation, owner-only PDF storage/CRUD, tags and seeded manual categories; React/Nginx login/upload/list/detail/edit screens, contract alignment and focused integration/coverage checks. Administration screens and hosting investigation are outside this increment |
 | 3 | RabbitMQ, direct publishing with visible failures/manual retry, empty OCR consumer, contracts, logging/errors and mid-term review |
-| 4 | Real OCR on the MinIO-stored PDFs (storage integrated since Sprint 1), separate indexing worker, Elasticsearch, Logstash and Kibana containers locally and in cloud sessions; demonstrate HelloWorld.pdf search and log visibility |
-| 5 | GenAI summary/classification, validated results, retries, review UI and installable PWA tested on a phone |
+| 4 | Real OCR on the MinIO-stored PDFs (storage integrated in Sprint 2), separate indexing worker, Elasticsearch, Logstash and Kibana containers locally and in cloud sessions; demonstrate HelloWorld.pdf search and log visibility |
+| 5 | GenAI summary/classification, taxonomy administration/approval metadata, validated results, retries, review UI, persistent login across reloads (refresh tokens) and installable PWA tested on a phone |
 | 6 | Focused end-to-end tests, long-lived scheduled XML importer, manual retry checks, deployment smoke test, final docs/ZIP/review preparation |
 
 ## 12. Moodle material references
