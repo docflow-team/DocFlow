@@ -1,0 +1,243 @@
+<div id="docflow-theme-preview">
+  <div class="df-comparison" role="group" aria-label="DocFlow theme comparison">
+    <section data-variant="Alpine" aria-label="Alpine theme"></section>
+    <section data-variant="Midnight" aria-label="Midnight theme"></section>
+    <section data-variant="Parchment" aria-label="Parchment theme"></section>
+    <section data-variant="Evergreen" aria-label="Evergreen theme"></section>
+    <section data-variant="Graphite" aria-label="Graphite theme"></section>
+    <section data-variant="Iris" aria-label="Iris theme"></section>
+  </div>
+
+  <template>
+    <article class="df-app">
+      <header class="df-header">
+        <div class="df-brand"><span class="df-mark"><i data-lucide="files" aria-hidden="true"></i></span> DocFlow</div>
+        <div class="df-theme"><strong></strong><span></span></div>
+      </header>
+      <main class="df-workspace">
+        <div class="df-heading">
+          <h2>Your documents</h2>
+          <button type="button" class="df-primary" data-upload><i data-lucide="plus" aria-hidden="true"></i> Upload PDF</button>
+        </div>
+        <div class="df-filters">
+          <label><span>Search</span><span class="df-search"><i data-lucide="search" aria-hidden="true"></i><input type="search" placeholder="Search documents"></span></label>
+          <label><span>Category</span><select><option>All categories</option><option>Finance</option><option>Contracts</option><option>Unclassified</option></select></label>
+        </div>
+        <section class="df-library" aria-label="Document list">
+          <div class="df-list-heading"><h3>Document library</h3><span data-count aria-live="polite">3 documents</span></div>
+          <ul>
+            <li data-category="Finance"><button type="button" class="df-document" data-summary="Quarterly supplier invoice for office equipment and services."><span class="df-file" aria-hidden="true">PDF</span><span class="df-info"><strong>November invoice</strong><small>24 Nov 2026 · 248 KB</small></span><span class="df-tag">Finance</span><span class="df-status" data-state="ready">Ready</span><i data-lucide="chevron-right" aria-hidden="true"></i></button></li>
+            <li data-category="Contracts"><button type="button" class="df-document" data-summary="Service scope, deliverables and terms for the upcoming quarter."><span class="df-file" aria-hidden="true">PDF</span><span class="df-info"><strong>Service agreement</strong><small>22 Nov 2026 · 1.2 MB</small></span><span class="df-tag">Contracts</span><span class="df-status" data-state="review">Needs review</span><i data-lucide="chevron-right" aria-hidden="true"></i></button></li>
+            <li data-category="Unclassified"><button type="button" class="df-document" data-summary="Scanned workshop notes awaiting text extraction."><span class="df-file" aria-hidden="true">PDF</span><span class="df-info"><strong>Workshop notes</strong><small>19 Nov 2026 · 760 KB</small></span><span class="df-tag">Unclassified</span><span class="df-status" data-state="processing">Processing</span><i data-lucide="chevron-right" aria-hidden="true"></i></button></li>
+          </ul>
+          <p class="df-empty" hidden>No matching documents.</p>
+        </section>
+      </main>
+      <dialog>
+        <form method="dialog">
+          <div class="df-dialog-heading"><h3 data-dialog-title></h3><button type="submit" class="df-secondary">Close</button></div>
+          <div data-details hidden><p data-summary></p><div class="df-dialog-meta"><span class="df-tag"></span><span class="df-status"></span></div></div>
+          <div data-upload-fields hidden><label>Document title<input type="text" placeholder="e.g. Project brief"></label><label>PDF file<input type="file" accept="application/pdf,.pdf"></label><p>Sample form. Files stay on your device.</p></div>
+        </form>
+      </dialog>
+    </article>
+  </template>
+</div>
+
+<style>
+  #docflow-theme-preview .df-app {
+    --df-canvas:#edf4fc; --df-panel:#fff; --df-header:#f8fbff; --df-ink:#152b48; --df-muted:#4c6481;
+    --df-line:#cbd9e9; --df-accent:#1556a9; --df-on:#fff; --df-soft:#deebfe;
+    --df-good:#155b3d; --df-good-bg:#dcf5e8; --df-warn:#754b06; --df-warn-bg:#fff0c8;
+    --df-radius:12px; --df-inner:8px; --df-font:Inter,Aptos,"Segoe UI",sans-serif; --df-title:var(--df-font);
+    position:relative; height:100%; overflow:hidden; color:var(--df-ink); background:var(--df-canvas);
+    border:1px solid var(--df-line); border-radius:var(--df-radius); font:400 14px/1.45 var(--df-font); color-scheme:light;
+  }
+  #docflow-theme-preview [data-variant="Midnight"] .df-app {
+    --df-canvas:#0d1525; --df-panel:#162137; --df-header:#101b2e; --df-ink:#eef4ff; --df-muted:#a9bbd4;
+    --df-line:#344866; --df-accent:#77d5fa; --df-on:#10213a; --df-soft:#1c3b58;
+    --df-good:#a0edc9; --df-good-bg:#183d37; --df-warn:#ffda90; --df-warn-bg:#44331e;
+    --df-radius:14px; --df-inner:8px; color-scheme:dark;
+  }
+  #docflow-theme-preview [data-variant="Parchment"] .df-app {
+    --df-canvas:#f5efe5; --df-panel:#fffcf5; --df-header:#ece0cf; --df-ink:#36271e; --df-muted:#6d5142;
+    --df-line:#dac9b5; --df-accent:#8d3829; --df-on:#fff9ee; --df-soft:#f3e2d1;
+    --df-good:#3a5936; --df-good-bg:#e9efdc; --df-warn:#765018; --df-warn-bg:#f5e6c5;
+    --df-radius:2px; --df-inner:2px; --df-title:Georgia,"Times New Roman",serif;
+  }
+  #docflow-theme-preview [data-variant="Evergreen"] .df-app {
+    --df-canvas:#eaf1e8; --df-panel:#fbfdf8; --df-header:#173b31; --df-ink:#20372c; --df-muted:#4d6559;
+    --df-line:#c8d9cb; --df-accent:#235945; --df-on:#fff; --df-soft:#dfede1;
+    --df-good:#17533e; --df-good-bg:#dceee1; --df-warn:#754c08; --df-warn-bg:#fbefc9;
+    --df-radius:16px; --df-inner:11px;
+  }
+  #docflow-theme-preview [data-variant="Graphite"] .df-app {
+    --df-canvas:#212325; --df-panel:#292d2f; --df-header:#181a1b; --df-ink:#f5f5ef; --df-muted:#babcba;
+    --df-line:#505456; --df-accent:#e9da80; --df-on:#26230f; --df-soft:#393c3e;
+    --df-good:#b0e0b3; --df-good-bg:#304037; --df-warn:#f8da93; --df-warn-bg:#493b26;
+    --df-radius:3px; --df-inner:2px; --df-title:"Segoe UI",sans-serif; color-scheme:dark;
+  }
+  #docflow-theme-preview [data-variant="Iris"] .df-app {
+    --df-canvas:#f0edfc; --df-panel:#fffcff; --df-header:#e8dcfa; --df-ink:#30214e; --df-muted:#645480;
+    --df-line:#daccf2; --df-accent:#6336a8; --df-on:#fff; --df-soft:#eee3fc;
+    --df-good:#185c4d; --df-good-bg:#dcf1ea; --df-warn:#785219; --df-warn-bg:#fff0cb;
+    --df-radius:22px; --df-inner:13px;
+  }
+  #docflow-theme-preview .df-app * { box-sizing:border-box; }
+  #docflow-theme-preview [hidden] { display:none !important; }
+  #docflow-theme-preview .df-header { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:15px 26px; background:var(--df-header); border-bottom:1px solid var(--df-line); }
+  #docflow-theme-preview .df-brand { display:flex; align-items:center; gap:9px; font:700 19px/1.15 var(--df-title); }
+  #docflow-theme-preview .df-mark { display:grid; place-items:center; width:30px; height:30px; border-radius:var(--df-inner); background:var(--df-accent); color:var(--df-on); }
+  #docflow-theme-preview .df-theme { margin:0; color:var(--df-muted); font-size:12px; }
+  #docflow-theme-preview .df-workspace { min-width:0; padding:28px 26px; }
+  #docflow-theme-preview .df-heading, #docflow-theme-preview .df-list-heading, #docflow-theme-preview .df-dialog-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  #docflow-theme-preview h2, #docflow-theme-preview h3 { margin:0; color:inherit; }
+  #docflow-theme-preview h2 { font:700 clamp(24px,4.4vw,38px)/1.1 var(--df-title); letter-spacing:-.035em; }
+  #docflow-theme-preview h3 { font:650 16px/1.25 var(--df-title); }
+  #docflow-theme-preview .df-app :is(button,input,select) { font:inherit; }
+  #docflow-theme-preview .df-app :is(button,input,select):focus-visible { outline:2px solid var(--df-accent); outline-offset:2px; }
+  #docflow-theme-preview .df-primary, #docflow-theme-preview .df-secondary { display:inline-flex; align-items:center; justify-content:center; gap:7px; padding:8px 13px; min-height:42px; border-radius:var(--df-inner); border:1px solid transparent; white-space:nowrap; }
+  #docflow-theme-preview .df-primary { background:var(--df-accent); color:var(--df-on); }
+  #docflow-theme-preview .df-secondary { background:var(--df-panel); color:var(--df-ink); border-color:var(--df-line); }
+  #docflow-theme-preview .df-app button:hover { filter:brightness(.92); }
+  #docflow-theme-preview .df-filters { display:grid; grid-template-columns:minmax(0,1fr) minmax(150px,32%); gap:12px; margin:22px 0 20px; }
+  #docflow-theme-preview .df-app label { display:grid; gap:5px; min-width:0; font-weight:600; }
+  #docflow-theme-preview .df-app :is(input,select) { padding:9px 11px; min-height:42px; width:100%; min-width:0; border:1px solid var(--df-line); border-radius:var(--df-inner); background:var(--df-panel); color:var(--df-ink); }
+  #docflow-theme-preview .df-app input::placeholder { color:var(--df-muted); opacity:1; }
+  #docflow-theme-preview .df-search { position:relative; }
+  #docflow-theme-preview .df-search :is(i,svg) { position:absolute; left:11px; top:13px; color:var(--df-muted); pointer-events:none; }
+  #docflow-theme-preview .df-search input { padding-left:34px; }
+  #docflow-theme-preview .df-app svg { width:16px; height:16px; flex:none; }
+  #docflow-theme-preview .df-library { border:1px solid var(--df-line); border-radius:var(--df-inner); background:var(--df-panel); }
+  #docflow-theme-preview .df-list-heading { padding:13px 15px; }
+  #docflow-theme-preview [data-count], #docflow-theme-preview small, #docflow-theme-preview .df-empty { color:var(--df-muted); font-size:12px; }
+  #docflow-theme-preview ul { margin:0; padding:0; list-style:none; }
+  #docflow-theme-preview li { border-top:1px solid var(--df-line); }
+  #docflow-theme-preview .df-document { display:grid; grid-template-columns:34px minmax(0,1fr) 105px 110px 16px; gap:10px; align-items:center; justify-items:start; width:100%; padding:10px 15px; border:0; background:transparent; color:var(--df-ink); text-align:left; }
+  #docflow-theme-preview .df-document:hover { background:var(--df-soft); filter:none !important; }
+  #docflow-theme-preview .df-document:focus-visible { outline-offset:-2px; }
+  #docflow-theme-preview .df-file { display:grid; width:34px; height:38px; place-items:center; background:var(--df-soft); color:var(--df-ink); border-radius:var(--df-inner); font-size:10px; font-weight:750; }
+  #docflow-theme-preview .df-info { display:grid; gap:2px; }
+  #docflow-theme-preview .df-info strong { overflow-wrap:anywhere; }
+  #docflow-theme-preview .df-tag, #docflow-theme-preview .df-status { display:inline-block; padding:3px 7px; border-radius:var(--df-inner); background:var(--df-soft); color:var(--df-ink); font-size:12px; font-weight:650; }
+  #docflow-theme-preview [data-state="ready"] { color:var(--df-good); background:var(--df-good-bg); }
+  #docflow-theme-preview [data-state="review"] { color:var(--df-warn); background:var(--df-warn-bg); }
+  #docflow-theme-preview .df-empty { padding:16px; margin:0; border-top:1px solid var(--df-line); }
+  #docflow-theme-preview [data-variant="Evergreen"] .df-header { color:#fff; }
+  #docflow-theme-preview [data-variant="Evergreen"] .df-theme { color:#d3e9de; }
+  #docflow-theme-preview [data-variant="Evergreen"] .df-mark { background:#dceee1; color:#173b31; }
+  #docflow-theme-preview [data-variant="Evergreen"] ul { display:grid; gap:4px; }
+  #docflow-theme-preview [data-variant="Evergreen"] .df-library { border:0; background:transparent; }
+  #docflow-theme-preview [data-variant="Evergreen"] .df-list-heading { padding-inline:0; }
+  #docflow-theme-preview [data-variant="Evergreen"] li { border:1px solid var(--df-line); border-radius:var(--df-inner); background:var(--df-panel); }
+  #docflow-theme-preview [data-variant="Iris"] .df-library { border:none; background:transparent; }
+  #docflow-theme-preview [data-variant="Iris"] .df-list-heading { padding-inline:0; }
+  #docflow-theme-preview [data-variant="Iris"] ul { display:grid; gap:7px; }
+  #docflow-theme-preview [data-variant="Iris"] li { border-radius:var(--df-inner); border:1px solid var(--df-line); background:var(--df-panel); }
+  #docflow-theme-preview [data-variant="Iris"] .df-document { border-radius:inherit; }
+  #docflow-theme-preview [data-variant="Graphite"] :is(.df-file,.df-tag,.df-status,[data-count],small) { font-family:Consolas,monospace; }
+  #docflow-theme-preview [data-variant="Graphite"] .df-document { padding-block:7px; }
+  #docflow-theme-preview .df-app dialog { max-width:calc(100% - 32px); width:420px; padding:16px; background:var(--df-panel); color:var(--df-ink); border:1px solid var(--df-line); border-radius:var(--df-radius); }
+  #docflow-theme-preview .df-app dialog::backdrop { background:#11182799; }
+  #docflow-theme-preview .df-app dialog p { margin:12px 0; }
+  #docflow-theme-preview .df-dialog-meta { display:flex; gap:8px; flex-wrap:wrap; }
+  #docflow-theme-preview [data-upload-fields] { display:grid; gap:12px; margin-top:14px; }
+  #docflow-theme-preview [data-upload-fields] p { color:var(--df-muted); }
+  #docflow-theme-preview .df-comparison { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+  #docflow-theme-preview .df-comparison .df-header { flex-direction:row; align-items:center; justify-content:space-between; gap:8px; padding:9px 12px; border:0; border-bottom:1px solid var(--df-line); }
+  #docflow-theme-preview .df-brand { font-size:16px; }
+  #docflow-theme-preview .df-mark { width:25px; height:25px; }
+  #docflow-theme-preview .df-theme { display:grid; justify-items:end; line-height:1.25; }
+  #docflow-theme-preview .df-theme strong { color:var(--df-ink); font-size:13px; }
+  #docflow-theme-preview [data-variant="Evergreen"] .df-theme strong { color:inherit; }
+  #docflow-theme-preview .df-workspace { padding:12px; }
+  #docflow-theme-preview .df-heading { flex-wrap:nowrap; gap:8px; }
+  #docflow-theme-preview h2 { font-size:clamp(17px,1.75vw,26px); }
+  #docflow-theme-preview .df-primary { min-height:32px; padding:4px 7px; font-size:12px; gap:4px; }
+  #docflow-theme-preview .df-primary svg { width:13px; height:13px; }
+  #docflow-theme-preview .df-filters { grid-template-columns:minmax(0,1fr) minmax(0,.85fr); gap:7px; margin:10px 0; }
+  #docflow-theme-preview .df-filters label { font-size:12px; gap:3px; }
+  #docflow-theme-preview .df-filters :is(input,select) { min-height:32px; padding:5px 7px; }
+  #docflow-theme-preview .df-search input { padding-left:26px; }
+  #docflow-theme-preview .df-search :is(i,svg) { left:8px; top:9px; width:13px; height:13px; }
+  #docflow-theme-preview .df-list-heading { padding:6px 8px; }
+  #docflow-theme-preview .df-list-heading h3 { font-size:13px; }
+  #docflow-theme-preview .df-library ul { grid-template-columns:1fr; gap:4px; }
+  #docflow-theme-preview .df-comparison .df-document { grid-template-columns:25px minmax(0,1fr) auto; gap:3px 6px; min-height:0; padding:5px 7px; }
+  #docflow-theme-preview .df-comparison .df-file { grid-area:1 / 1 / 3 / 2; width:25px; height:29px; font-size:9px; }
+  #docflow-theme-preview .df-comparison .df-info { grid-area:1 / 2 / 2 / 4; display:flex; justify-content:space-between; flex-wrap:wrap; align-items:baseline; column-gap:6px; line-height:1.2; }
+  #docflow-theme-preview .df-comparison .df-info strong { font-size:12px; }
+  #docflow-theme-preview .df-comparison .df-info small { font-size:11px; }
+  #docflow-theme-preview .df-comparison .df-tag { grid-area:2 / 2; }
+  #docflow-theme-preview .df-comparison .df-status { grid-area:2 / 3; justify-self:end; }
+  #docflow-theme-preview .df-tag, #docflow-theme-preview .df-status { font-size:11px; padding:2px 5px; }
+  #docflow-theme-preview .df-document > :is(svg,i) { display:none; }
+  @media(max-width:870px) { #docflow-theme-preview .df-comparison { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+  @media(max-width:560px) { #docflow-theme-preview .df-comparison { grid-template-columns:1fr; } }
+</style>
+
+<script>
+  (() => {
+    const root = document.getElementById('docflow-theme-preview');
+    const mockup = root.querySelector('template');
+    const themes = {
+      Alpine: 'Cool blue · light',
+      Midnight: 'Deep navy · dark',
+      Parchment: 'Warm cream · serif',
+      Evergreen: 'Forest green · cards',
+      Graphite: 'Charcoal · compact',
+      Iris: 'Lavender · soft shapes',
+    };
+
+    for (const variant of root.querySelectorAll('[data-variant]')) {
+      variant.append(mockup.content.cloneNode(true));
+      variant.querySelector('.df-theme strong').textContent = variant.dataset.variant;
+      variant.querySelector('.df-theme span').textContent = themes[variant.dataset.variant];
+      const search = variant.querySelector('input[type="search"]');
+      const category = variant.querySelector('select');
+      const rows = [...variant.querySelectorAll('li')];
+      const dialog = variant.querySelector('dialog');
+      const dialogTitle = dialog.querySelector('[data-dialog-title]');
+      const details = dialog.querySelector('[data-details]');
+      const uploadFields = dialog.querySelector('[data-upload-fields]');
+      dialogTitle.id = `docflow-dialog-${variant.dataset.variant.toLowerCase()}`;
+      dialog.setAttribute('aria-labelledby', dialogTitle.id);
+
+      function filterDocuments() {
+        const query = search.value.trim().toLowerCase();
+        const visible = rows.filter(row => {
+          const matchesCategory = category.selectedIndex === 0 || category.value === row.dataset.category;
+          row.hidden = !matchesCategory || !row.textContent.toLowerCase().includes(query);
+          return !row.hidden;
+        }).length;
+        variant.querySelector('[data-count]').textContent = `${visible} ${visible === 1 ? 'document' : 'documents'}`;
+        variant.querySelector('.df-empty').hidden = visible !== 0;
+      }
+
+      search.addEventListener('input', filterDocuments);
+      category.addEventListener('change', filterDocuments);
+
+      variant.querySelector('[data-upload]').addEventListener('click', () => {
+        dialogTitle.textContent = 'Upload PDF';
+        details.hidden = true;
+        uploadFields.hidden = false;
+        dialog.showModal();
+      });
+
+      for (const button of variant.querySelectorAll('.df-document')) {
+        button.addEventListener('click', () => {
+          dialogTitle.textContent = button.querySelector('strong').textContent;
+          details.querySelector('[data-summary]').textContent = button.dataset.summary;
+          details.querySelector('.df-tag').textContent = button.querySelector('.df-tag').textContent;
+          const status = button.querySelector('.df-status');
+          const detailStatus = details.querySelector('.df-status');
+          detailStatus.textContent = status.textContent;
+          detailStatus.dataset.state = status.dataset.state;
+          uploadFields.hidden = true;
+          details.hidden = false;
+          dialog.showModal();
+        });
+      }
+    }
+  })();
+</script>
