@@ -92,6 +92,15 @@ services:
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
 
+  ocr-worker:
+    build:
+      dockerfile: backend/apps/ocr-worker/Dockerfile
+    environment:
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-docflow}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env or the environment}
+    restart: on-failure
+
 volumes:
   postgres18_data:
   minio_data:
