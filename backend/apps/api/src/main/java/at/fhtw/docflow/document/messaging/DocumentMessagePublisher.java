@@ -13,7 +13,7 @@ import java.util.UUID;
 @Component
 public class DocumentMessagePublisher implements DocumentMessageService {
 
-    private static Logger logger = LoggerFactory.getLogger(DocumentMessagePublisher.class);
+    private static final Logger logger = LoggerFactory.getLogger(DocumentMessagePublisher.class);
     private final RabbitTemplate rabbitTemplate;
 
     public DocumentMessagePublisher(RabbitTemplate rabbitTemplate) {

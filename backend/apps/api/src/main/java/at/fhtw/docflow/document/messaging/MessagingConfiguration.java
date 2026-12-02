@@ -14,7 +14,7 @@ public class MessagingConfiguration {
     @Bean
     public Queue ocrQueue() {
         return new Queue(DocumentUploadedMessage.QUEUE, true);
-    };
+    }
 
     @Bean
     public MessageConverter ocrMessageConverter() {
