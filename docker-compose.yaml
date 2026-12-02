@@ -50,6 +50,9 @@ services:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-docflow}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in .env or the environment}
       MINIO_BUCKET: ${MINIO_BUCKET:-docflow-documents}
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-docflow}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env or the environment}
     depends_on:
       db:
         condition: service_healthy
@@ -77,6 +80,28 @@ services:
       timeout: 5s
       retries: 6
 
+  rabbitmq:
+    image: rabbitmq:4-management
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-docflow}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env or the environment}
+    ports:
+      - "127.0.0.1:${RABBITMQ_PORT:-5672}:5672"   # AMQP, applications connect here
+      - "127.0.0.1:${RABBITMQ_UI_PORT:-15672}:15672" # management UI and HTTP API
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+
+  ocr-worker:
+    build:
+      dockerfile: backend/apps/ocr-worker/Dockerfile
+    environment:
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-docflow}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env or the environment}
+    restart: on-failure
+
 volumes:
   postgres18_data:
   minio_data:
+  rabbitmq_data:

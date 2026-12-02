@@ -152,7 +152,7 @@ Test assignment removal, document deletion and preservation of shared categories
 4. The API saves the OCR result and publishes separate indexing, summary and classification requests after commit. Track each stage independently so an AI failure does not prevent search. Apply the same visible-failure and manual-retry approach to failed downstream publishing.
 5. The indexing worker writes by document ID. The GenAI worker returns a summary and current category suggestions through separate handlers. API consumers save results; React polls while processing is active.
 
-This flow starts with RabbitMQ in Sprint 3. Sprint 2 stores the validated original PDF and metadata without submitting background work. As confirmed on 12 November 2026, upload still returns `202 Accepted`, with a processing URL and `NOT_STARTED` stages. This compatibility choice does not mean a job has been queued. The Sprint 2 UI shows that the PDF is stored and processing is not available yet; it does not poll or offer processing retries.
+This flow starts with RabbitMQ in Sprint 3. Sprint 3 implements steps 1 and 2: after the upload commits, the API publishes `DocumentUploaded.v1` to the `Docflow.ocr` queue, and an OCR worker consumes it without performing OCR yet. A failed publish is logged; visible failure status and manual retry are still pending. The processing endpoint still reports `processingAvailable=false` with `NOT_STARTED` stages, because stage status is not persisted yet, and the UI does not poll or offer retries.
 
 Use durable queues, persistent messages, manual acknowledgements, bounded retries and a dead-letter queue for repeatedly failing work. Messages contain document/request IDs, object keys and correlation IDs rather than PDF bytes. Store only current stage status, current request ID and last error on the document; reuse that request ID for broker retries and ignore already-applied or superseded results. This avoids separate processing-job and consumed-event tables. Prevent overlapping user requests for the same stage.
 
@@ -287,6 +287,7 @@ Prefer LTS runtimes and compatible stable dependencies. Keep Spring Boot's manag
 | PostgreSQL | Compose: 18.6; Testcontainers `-Pintegration-tests` suite: 18.6 with `infra/postgres/01-api-schema.sql` |
 | Testcontainers | 2.0.5 (BOM-managed by Spring Boot 4.1.1) for explicit PostgreSQL/MinIO integration verification |
 | MinIO server | `RELEASE.2025-10-15T17-29-55Z`, source revision `9e49d5e7a648f00e26f2246f4dc28e6b07f8c84a`; SHA-256 checked in `infra/minio/Dockerfile`, built with Go 1.27.4 |
+| RabbitMQ | `rabbitmq:4-management` in `docker-compose.yaml`; Spring AMQP via Boot-managed `spring-boot-starter-amqp` in the API and `ocr-worker` |
 | Java images | Maven/Temurin 25 tags in `backend/Dockerfile`; not digest-pinned |
 | Frontend runtime | Node.js 24.22.3 in `frontend/.node-version`; npm lockfile committed |
 | React / Vite / TypeScript | 19.3.1 / 8.3.8 / 6.0.3 in `frontend/package.json` |
