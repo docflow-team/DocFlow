@@ -17,7 +17,7 @@ cp .env.example .env
 
 In PowerShell, use `Copy-Item .env.example .env`.
 
-Set your own `POSTGRES_PASSWORD` and `MINIO_ROOT_PASSWORD` in `.env`; MinIO requires at least 8 characters. Keep `.env` out of Git.
+Set your own `POSTGRES_PASSWORD`, `MINIO_ROOT_PASSWORD` and `RABBITMQ_PASSWORD` in `.env`; MinIO requires at least 8 characters. `RABBITMQ_USER`, `RABBITMQ_PORT` (AMQP, default `5672`) and `RABBITMQ_UI_PORT` (management console, default `15672`) are optional. Keep `.env` out of Git.
 
 Set `DOCFLOW_JWT_SECRET` in `.env` to a generated value:
 
@@ -51,10 +51,13 @@ the temporary password before continuing. If you set `WEB_PORT`, use
 
 The first MinIO source build can take several minutes.
 
-Follow the backend logs with:
+The RabbitMQ management console is at [http://127.0.0.1:15672](http://127.0.0.1:15672); sign in with `RABBITMQ_USER` and `RABBITMQ_PASSWORD` from your `.env`.
+
+Follow the backend or OCR worker logs with:
 
 ```bash
 docker compose logs --follow backend
+docker compose logs --follow ocr-worker
 ```
 
 Stop the stack while retaining its PostgreSQL and MinIO volumes:
@@ -150,7 +153,7 @@ The build goes to `frontend/dist/`. Tests use mocked API access and need no runn
 
 Use the web UI to upload, list, edit metadata/categories/tags, download and delete
 your PDFs. PDFs must be unencrypted, contain 1-50 pages and be at most 10 MiB.
-Background OCR, search and AI processing are not available yet.
+Uploads are queued for the OCR worker; actual OCR follows in Sprint 4.
 
 Account creation is currently API-only: an administrator can use
 `POST /api/v1/admin/users` through the [Bruno collection](DocFlow-Requests/)
