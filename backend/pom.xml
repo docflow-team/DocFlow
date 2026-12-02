@@ -17,6 +17,7 @@
 	<modules>
 		<module>apps/api</module>
 		<module>message-contracts</module>
+		<module>apps/ocr-worker</module>
 	</modules>
 	<properties>
 		<java.version>25</java.version>
