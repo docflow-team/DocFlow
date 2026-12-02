@@ -3,6 +3,7 @@ package at.fhtw.docflow.document.application;
 import at.fhtw.docflow.document.domain.Document;
 import at.fhtw.docflow.document.domain.Document.InvalidDocumentException;
 import at.fhtw.docflow.document.domain.Document.InvalidDocumentException.Reason;
+import at.fhtw.docflow.document.messaging.DocumentMessagePublisher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -25,7 +26,8 @@ class DocumentServiceTest {
     private final CategoryRepository categories = mock(CategoryRepository.class);
     private final DocumentStorage storage = mock(DocumentStorage.class);
     private final PlatformTransactionManager transactions = mock(PlatformTransactionManager.class);
-    private final DocumentService service = new DefaultDocumentService(documents, categories, storage, () -> 1L, transactions);
+    private final DocumentMessageService messageService = mock(DocumentMessageService.class);
+    private final DocumentService service = new DefaultDocumentService(documents, categories, storage, () -> 1L, transactions, messageService);
     private final Document.Metadata metadata = new Document.Metadata("Invoice", null);
 
     @BeforeEach
@@ -200,5 +202,28 @@ class DocumentServiceTest {
         assertTrue(service.replaceTags(1L, List.of()).getTags().isEmpty());
         verify(documents, times(2)).save(original);
         verifyNoInteractions(categories, storage);
+    }
+
+    @Test
+    void publishesUploadEventAfterCommit() {
+
+        when(storage.store(any(), anyLong())).thenReturn("documents/uploaded.pdf");
+        when(documents.save(any())).thenAnswer(call -> call.getArgument(0));
+        service.upload(metadata, "file.pdf", "application/pdf", pdf(1));
+        var order = inOrder(transactions, messageService);
+        order.verify(transactions).commit(any());
+        order.verify(messageService).publishMessage(any(), eq("documents/uploaded.pdf"));
+
+    }
+
+    @Test
+    void aPublishingFailureKeepsTheStoredDocument() {
+        when(storage.store(any(), anyLong())).thenReturn("documents/uploaded.pdf");
+        when(documents.save(any())).thenAnswer(call -> call.getArgument(0));
+        doThrow(new DocumentMessagePublisher.PublishException("Synthetic", null))
+                .when(messageService).publishMessage(any(), any());
+        Document result = service.upload(metadata, "file.pdf", "application/pdf", pdf(1));
+        assertEquals("documents/uploaded.pdf", result.getObjectKey());
+        verify(storage, never()).delete(any());
     }
 }

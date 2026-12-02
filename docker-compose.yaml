@@ -50,6 +50,9 @@ services:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-docflow}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in .env or the environment}
       MINIO_BUCKET: ${MINIO_BUCKET:-docflow-documents}
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-docflow}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env or the environment}
     depends_on:
       db:
         condition: service_healthy

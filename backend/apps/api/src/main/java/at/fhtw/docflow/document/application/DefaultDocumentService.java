@@ -29,15 +29,17 @@ public class DefaultDocumentService implements DocumentService {
     private final DocumentStorage storage;
     private final CurrentUser currentUser;
     private final TransactionTemplate transactions;
+    private final DocumentMessageService messages;
 
     public DefaultDocumentService(DocumentRepository documents, CategoryRepository categories,
                                   DocumentStorage storage, CurrentUser currentUser,
-                                  PlatformTransactionManager transactionManager) {
+                                  PlatformTransactionManager transactionManager, DocumentMessageService documentMessageService) {
         this.documents = documents;
         this.categories = categories;
         this.storage = storage;
         this.currentUser = currentUser;
         this.transactions = new TransactionTemplate(transactionManager);
+        this.messages = documentMessageService;
     }
 
     public Document upload(Document.Metadata metadata, String filename, String contentType, byte[] content) {
@@ -45,14 +47,26 @@ public class DefaultDocumentService implements DocumentService {
         validatePdf(content, contentType);
         Long owner = currentUser.id();
         String key = storage.store(new ByteArrayInputStream(content), content.length);
+        Document document;
+        
         try {
             // Include the actual commit in this boundary so commit failures also clean up the object.
-            return transactions.execute(status -> documents.save(new Document(null, owner, metadata,
+            document = transactions.execute(status -> documents.save(new Document(null, owner, metadata,
                     originalFilename, key, content.length, null, null, Set.of(), Set.of())));
         } catch (RuntimeException exception) {
             removeObject(null, key);
             throw exception;
         }
+
+        log.info("Document {} has been uploaded by owner {}", document.getId(), owner);
+
+        try {
+            messages.publishMessage(document.getId(), document.getObjectKey());
+        } catch (DocumentMessageService.PublishException exception) {
+            log.error("Document {} is stored, but OCR processing was not requested", document.getId(), exception); // write the message
+        }
+
+        return document;
     }
 
     @Transactional(readOnly = true)
