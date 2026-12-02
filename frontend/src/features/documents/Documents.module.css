@@ -23,7 +23,7 @@
 
 .eyebrow {
   margin: 0 0 0.5rem;
-  color: #31614e;
+  color: var(--accent);
   font-size: 0.75rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -45,9 +45,9 @@
 
 .card {
   padding: clamp(1.25rem, 3vw, 2rem);
-  background: #fff;
-  border: 1px solid #d6dcd5;
-  border-radius: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
   min-width: 0;
 }
 
@@ -75,10 +75,10 @@
 .listItem {
   display: grid;
   gap: 0.5rem;
-  padding: 1.25rem;
-  background: #fff;
-  border: 1px solid #d6dcd5;
-  border-radius: 0.85rem;
+  padding: var(--document-padding);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
   min-width: 0;
 }
 
@@ -100,7 +100,8 @@
 
 .metaLine {
   margin: 0;
-  color: #56645e;
+  color: var(--muted);
+  font-family: var(--metadata-font);
   font-size: 0.9rem;
   line-height: 1.5;
   overflow-wrap: anywhere;
@@ -129,13 +130,13 @@
 }
 
 .chip {
-  background: #edf5ee;
-  color: #203732;
+  background: var(--positive-surface);
+  color: var(--positive);
 }
 
 .tagChip {
-  background: #f0f2ef;
-  color: #36453f;
+  background: var(--subtle);
+  color: var(--text);
 }
 
 .pagination {
@@ -167,7 +168,7 @@
   justify-content: center;
   min-height: 2.75rem;
   padding: 0.65rem 1.15rem;
-  border-radius: 0.4rem;
+  border-radius: var(--radius);
   font: inherit;
   font-weight: 650;
   text-decoration: none;
@@ -176,20 +177,20 @@
 
 .primaryButton {
   border: 0;
-  background: #17604e;
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .secondaryButton {
-  border: 1px solid #8b9b92;
-  background: #fff;
-  color: #203732;
+  border: 1px solid var(--control-border);
+  background: var(--surface);
+  color: var(--text);
 }
 
 .dangerButton {
-  border: 1px solid #9c3026;
-  background: #fff;
-  color: #9c3026;
+  border: 1px solid var(--danger);
+  background: var(--surface);
+  color: var(--danger);
 }
 
 .primaryButton:disabled,
@@ -214,10 +215,10 @@
 .field textarea {
   width: 100%;
   padding: 0.75rem;
-  border: 1px solid #8b9b92;
-  border-radius: 0.4rem;
-  background: #fff;
-  color: #203732;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
   font: inherit;
 }
 
@@ -227,12 +228,12 @@
 
 .field input[aria-invalid='true'],
 .field textarea[aria-invalid='true'] {
-  border-color: #9c3026;
+  border-color: var(--danger);
 }
 
 .fieldError,
 .errorText {
-  color: #9c3026;
+  color: var(--danger);
 }
 
 .fieldError {
@@ -243,7 +244,7 @@
   margin: 0;
   font-size: 0.85rem;
   line-height: 1.5;
-  color: #56645e;
+  color: var(--muted);
   overflow-wrap: anywhere;
 }
 
@@ -254,18 +255,18 @@
   padding: 1rem;
   margin: 0;
   line-height: 1.5;
-  border-radius: 0.5rem;
+  border-radius: var(--radius);
   overflow-wrap: anywhere;
 }
 
 .notice {
-  background: #edf5ee;
-  color: #203732;
+  background: var(--positive-surface);
+  color: var(--positive);
 }
 
 .errorBox {
-  background: #fff2ed;
-  color: #9c3026;
+  background: var(--danger-surface);
+  color: var(--danger);
 }
 
 .detailGrid {
@@ -284,7 +285,7 @@
 
 .detailsList dt {
   font-weight: 650;
-  color: #56645e;
+  color: var(--muted);
 }
 
 .detailsList dd {
@@ -306,31 +307,32 @@
   align-items: center;
   gap: 0.75rem;
   padding: 0.6rem 0.75rem;
-  border: 1px solid #e3e7e2;
-  border-radius: 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
   flex-wrap: wrap;
 }
 
 .stageBadge {
   font-size: 0.8rem;
   font-weight: 650;
-  color: #56645e;
+  color: var(--muted);
+  font-family: var(--metadata-font);
 }
 
 .confirmBox {
   display: grid;
   gap: 0.9rem;
   padding: 1rem;
-  border: 1px solid #d9a79d;
-  border-radius: 0.65rem;
-  background: #fff7f4;
+  border: 1px solid var(--danger);
+  border-radius: var(--radius);
+  background: var(--danger-surface);
   margin-top: 1rem;
 }
 
 .confirmBox h3 {
   margin: 0;
   font-size: 1rem;
-  color: #9c3026;
+  color: var(--danger);
 }
 
 .confirmBox p {
@@ -350,8 +352,8 @@
   align-items: flex-start;
   gap: 0.75rem;
   padding: 0.65rem 0.75rem;
-  border: 1px solid #e3e7e2;
-  border-radius: 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
   min-height: 2.75rem;
   cursor: pointer;
 }
@@ -361,7 +363,7 @@
   height: 1.2rem;
   margin: 0.15rem 0 0;
   flex-shrink: 0;
-  accent-color: #17604e;
+  accent-color: var(--accent);
 }
 
 .choiceText {
@@ -403,9 +405,9 @@
   align-items: center;
   gap: 0.4rem;
   padding: 0.3rem 0.4rem 0.3rem 0.7rem;
-  border: 1px solid #d6dcd5;
+  border: 1px solid var(--border);
   border-radius: 999px;
-  background: #f5f4ef;
+  background: var(--canvas);
   max-width: 100%;
   overflow-wrap: anywhere;
 }
@@ -420,15 +422,15 @@
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: #56645e;
+  color: var(--muted);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
 }
 
 .removeTagButton:hover {
-  background: #e4e7e2;
-  color: #203732;
+  background: var(--subtle);
+  color: var(--text);
 }
 
 @media (max-width: 760px) {

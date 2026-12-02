@@ -70,6 +70,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  delete document.documentElement.dataset.theme;
+  localStorage.removeItem('docflow-theme');
   clients.forEach((client) => client.clear());
   clients.length = 0;
   vi.restoreAllMocks();
@@ -118,6 +120,27 @@ it('protects private routes and validates required login fields without API call
     screen.getByLabelText('Username or email'),
   );
   expect(api).not.toHaveBeenCalled();
+});
+
+it('switches themes immediately and restores the selection on reload', () => {
+  const first = open();
+  expect(document.documentElement.dataset.theme).toBe('parchment');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Dark theme' }));
+  expect(document.documentElement.dataset.theme).toBe('graphite');
+  expect(
+    screen.getByRole('button', { name: 'Dark theme', pressed: true }),
+  ).toBeTruthy();
+
+  first.unmount();
+  open();
+  expect(document.documentElement.dataset.theme).toBe('graphite');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Light theme' }));
+  expect(document.documentElement.dataset.theme).toBe('parchment');
+  expect(
+    screen.getByRole('button', { name: 'Light theme', pressed: true }),
+  ).toBeTruthy();
 });
 
 it('signs in with trimmed identifiers, preserves passwords and keeps credentials out of caches/storage', async () => {
