@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "document-uploaded.v1.schema.json",
+  "title": "DocumentUploaded.v1",
+  "description": "Pushed by the API to queue docflow.ocr after a document is uploaded. Consumed by the OCR worker.",
+  "type": "object",
+  "required": ["documentId", "requestId", "objectKey", "correlationId"],
+  "properties": {
+    "documentId": { "type": "integer", "description": "document ID" },
+    "requestId": { "type": "string", "format": "uuid", "description": "processing attempt ID, reused on retries" },
+    "objectKey": { "type": "string", "description": "MiniIO object key of the document" },
+    "correlationId": { "type": "string", "description": "Linking log entries across the API and workers" }
+  }
+}

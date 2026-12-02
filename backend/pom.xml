@@ -16,6 +16,7 @@
 	<description>Parent build for the DocFlow backend applications</description>
 	<modules>
 		<module>apps/api</module>
+		<module>message-contracts</module>
 	</modules>
 	<properties>
 		<java.version>25</java.version>
